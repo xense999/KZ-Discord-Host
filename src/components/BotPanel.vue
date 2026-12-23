@@ -52,7 +52,7 @@ function stamp(ts: string): string {
 .panel {
   position: relative;
   flex: none;
-  width: 450px;
+  width: 590px;
   display: flex;
   flex-direction: column;
 }
@@ -61,7 +61,7 @@ function stamp(ts: string): string {
   display: flex;
   align-items: center;
   gap: 8px;
-  height: 64px;
+  height: 68px;
   padding: 0 16px 0 20px;
   border-bottom: 1px solid var(--line);
 }
@@ -69,15 +69,15 @@ function stamp(ts: string): string {
   margin-right: 10px;
 }
 .top :deep(b) {
-  font-size: 17px;
+  font-size: 18px;
 }
 .top :deep(.trouble) {
   font-size: 13.5px;
 }
 /* Every wording has two characters, so none moves. */
 .btn {
-  width: 58px;
-  height: 32px;
+  width: 62px;
+  height: 34px;
   padding: 0;
   font-size: 15px;
 }
@@ -86,8 +86,8 @@ function stamp(ts: string): string {
   position: absolute;
   right: 16px;
   bottom: 12px;
-  width: 38px;
-  height: 38px;
+  width: 40px;
+  height: 40px;
   display: grid;
   place-items: center;
   background: var(--item);
@@ -106,7 +106,7 @@ function stamp(ts: string): string {
 .lines {
   flex: 1;
   /* The last line can be scrolled clear of the floating button. */
-  padding: 8px 0 60px;
+  padding: 8px 0 62px;
   user-select: text;
   cursor: text;
 }
@@ -115,8 +115,8 @@ function stamp(ts: string): string {
 }
 .line {
   display: grid;
-  grid-template-columns: 74px 1fr;
-  padding: 4px 4px 4px 20px;
+  grid-template-columns: 80px 1fr;
+  padding: 5px 4px 4px 20px;
   font-size: 14px;
 }
 .line:hover {

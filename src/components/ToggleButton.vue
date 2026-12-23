@@ -10,8 +10,8 @@ const on = defineModel<boolean>({ required: true });
 
 <style scoped>
 .toggle {
-  width: 58px;
-  height: 32px;
+  width: 62px;
+  height: 34px;
   padding: 0;
   font-size: 15px;
 }

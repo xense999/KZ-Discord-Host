@@ -218,7 +218,7 @@ watch(missing, (n) => n || (onlyMissing.value = false));
 
 // Fixed sizes: the window must not jump while switching categories.
 watch(
-  () => (many.value ? [680, 540] : [680, 440]),
+  () => (many.value ? [730, 580] : [730, 480]),
   ([w, h], was) => {
     if (w !== was?.[0] || h !== was[1]) void win.setSize(new LogicalSize(w, h));
   },
@@ -347,7 +347,7 @@ const exeName = computed(() => draft.value?.exe.split(/[\\/]/).pop() ?? "");
 }
 .categories {
   flex: none;
-  width: calc(166px + var(--scrollbar));
+  width: calc(180px + var(--scrollbar));
   margin-right: calc(-1 * var(--scrollbar));
   padding: 14px 0 14px 16px;
   display: flex;
@@ -356,7 +356,7 @@ const exeName = computed(() => draft.value?.exe.split(/[\\/]/).pop() ?? "");
 }
 .categories button {
   flex: none;
-  height: 36px;
+  height: 38px;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -407,7 +407,7 @@ const exeName = computed(() => draft.value?.exe.split(/[\\/]/).pop() ?? "");
 /* Below the title bar, which keeps working. */
 .veil {
   position: absolute;
-  inset: 40px 0 0;
+  inset: 42px 0 0;
   z-index: 50;
   display: grid;
   place-items: center;

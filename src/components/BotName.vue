@@ -29,11 +29,11 @@ const trouble = computed(() => troubleOf(status.value, store.logs[props.bot.id] 
   line-height: 1.35;
 }
 b {
-  font-size: 15px;
+  font-size: 16px;
   color: var(--text-strong);
 }
 .trouble {
-  font-size: 13px;
+  font-size: 13.5px;
   color: var(--bad);
 }
 </style>

@@ -58,7 +58,7 @@ watch(
 <style scoped>
 .left {
   flex: none;
-  width: 340px;
+  width: 380px;
   display: flex;
   flex-direction: column;
 }
@@ -75,7 +75,7 @@ watch(
 }
 .bot {
   flex: none;
-  height: 50px;
+  height: 56px;
   display: flex;
   align-items: center;
   gap: 13px;
@@ -115,7 +115,7 @@ watch(
   border-top: 1px solid var(--line);
 }
 .foot .btn {
-  height: 38px;
+  height: 40px;
   font-size: 15px;
   border-radius: var(--radius);
 }

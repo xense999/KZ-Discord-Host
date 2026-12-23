@@ -24,7 +24,7 @@ const emit = defineEmits<{ save: []; undo: []; discard: []; stay: [] }>();
   display: flex;
   align-items: center;
   gap: 8px;
-  height: 56px;
+  height: 58px;
   padding: 0 16px;
   background: var(--card);
   border-top: 1px solid var(--line);

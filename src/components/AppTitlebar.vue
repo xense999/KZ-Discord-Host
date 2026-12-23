@@ -68,7 +68,7 @@ onUnmounted(() => {
 .titlebar {
   position: relative;
   flex: none;
-  height: 40px;
+  height: 42px;
   display: flex;
   align-items: center;
   gap: 2px;
@@ -78,14 +78,14 @@ onUnmounted(() => {
 }
 .brand {
   flex: 1;
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 700;
   color: var(--text-strong);
 }
 .wbtn {
   flex: none;
-  width: 36px;
-  height: 28px;
+  width: 38px;
+  height: 30px;
   display: grid;
   place-items: center;
   color: var(--text-dim);
