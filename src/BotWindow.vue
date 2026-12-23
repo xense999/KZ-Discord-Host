@@ -80,6 +80,13 @@ async function hide() {
   await win.hide();
   show(null);
 }
+// Removed in the main window meanwhile: saving would bring it back.
+watch(
+  () => store.bots,
+  (bots) => {
+    if (draft.value && !fresh.value && !bots.some((b) => b.id === draft.value?.id)) void hide();
+  },
+);
 function discard() {
   leaving.value = false;
   if (next === "close") void hide();

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from "vue";
+import { computed, ref } from "vue";
 import BotName from "./BotName.vue";
 import { useBotsStore } from "../stores/bots";
 import { isError, isLive, troubleOf } from "../status";
@@ -18,6 +18,14 @@ const help = computed(() => {
   if (trouble) return trouble.help;
   return status.value?.needs_restart ? "設定改過了，重開後才會用新的設定" : "";
 });
+
+// Removing takes a second click within 3 s.
+const sure = ref(false);
+function remove() {
+  if (sure.value) return void store.remove(props.bot.id);
+  sure.value = true;
+  window.setTimeout(() => (sure.value = false), 3000);
+}
 
 const lines = computed(() =>
   all.value
@@ -40,8 +48,12 @@ function stamp(ts: string): string {
       <button v-if="live || stopping" class="btn" :disabled="stopping" @click="store.stop(bot.id)">停止</button>
       <button v-else class="btn" @click="store.start(bot.id)">啟動</button>
       <button class="btn" :disabled="!live" @click="store.restart(bot.id)">重開</button>
-      <button class="btn primary" @click="store.openBotWindow(bot.id)">設定</button>
     </header>
+    <div class="edit">
+      <span class="dim ell grow" :data-tip="bot.exe">{{ bot.exe }}</span>
+      <button class="btn primary" @click="store.openBotWindow(bot.id)">設定</button>
+      <button class="btn danger" data-tip="bot 的檔案不會刪" @click="remove">{{ sure ? "確定移除" : "移除" }}</button>
+    </div>
     <div class="tools">
       <b class="grow">紀錄</b>
       <button class="btn" :class="{ on: store.onlyErrors }" :aria-pressed="store.onlyErrors" @click="store.onlyErrors = !store.onlyErrors">只看錯誤</button>
@@ -66,6 +78,7 @@ function stamp(ts: string): string {
   flex-direction: column;
 }
 .top,
+.edit,
 .tools {
   flex: none;
   display: flex;
@@ -73,26 +86,34 @@ function stamp(ts: string): string {
   gap: 8px;
   padding: 0 20px 0 24px;
 }
-/* 16 + a card of the list + 16: its middle is on the line of the first card. */
 .top {
-  height: 96px;
+  height: 72px;
   border-bottom: 1px solid var(--line);
 }
 .top :deep(.lamp) {
   margin-right: 10px;
 }
 .top :deep(b) {
-  font-size: 20px;
+  font-size: 18px;
 }
 .top :deep(.trouble) {
   font-size: 14px;
 }
-.top .btn {
-  height: 36px;
-  min-width: 64px;
+/* All buttons stand in two columns; wide enough for every wording, so none moves. */
+.btn {
+  width: 88px;
+  padding: 0;
+}
+.edit {
+  height: 56px;
+  font-size: 14px;
+  border-bottom: 1px solid var(--line);
+}
+.edit .ell {
+  margin-right: 8px;
 }
 .tools {
-  height: 60px;
+  height: 54px;
 }
 .tools .btn {
   height: 32px;

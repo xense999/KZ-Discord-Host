@@ -85,10 +85,9 @@ export const useBotsStore = defineStore("bots", () => {
 
   /** After a bot was added, edited or removed in any window. */
   async function reload() {
-    const known = new Set(bots.value.map((b) => b.id));
     await refresh();
     const ids = new Set(bots.value.map((b) => b.id));
-    for (const id of known) {
+    for (const id of [...tailLoaded]) {
       if (ids.has(id)) continue;
       delete logs.value[id];
       tailLoaded.delete(id);
@@ -123,6 +122,7 @@ export const useBotsStore = defineStore("bots", () => {
   /** Bot settings window: needs the states, not the logs. */
   async function initBotWindow() {
     await listenStates();
+    await listen("bots-changed", () => void refresh());
     await run(refresh);
   }
 
