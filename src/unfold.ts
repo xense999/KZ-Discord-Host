@@ -1,11 +1,9 @@
 import { LogicalSize, PhysicalPosition, currentMonitor, getCurrentWindow } from "@tauri-apps/api/window";
 
-/** The main window's two sizes; tauri.conf.json starts it at the narrow one. */
+/** The main window's two sizes: 12 + list 396 + 12, and open + panel 528 + 12. tauri.conf.json starts it narrow. */
 const NARROW = 420;
 const WIDE = 960;
 const HEIGHT = 640;
-/** How long the frame slides. */
-export const SLIDE_MS = 240;
 
 const win = getCurrentWindow();
 let grown = false;

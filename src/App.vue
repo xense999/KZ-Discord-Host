@@ -5,7 +5,7 @@ import AppTooltip from "./components/AppTooltip.vue";
 import BotList from "./components/BotList.vue";
 import BotPanel from "./components/BotPanel.vue";
 import ToastPop from "./components/ToastPop.vue";
-import { SLIDE_MS, growWindow, shrinkWindow } from "./unfold";
+import { growWindow, shrinkWindow } from "./unfold";
 import { useNow } from "./status";
 import { useBotsStore } from "./stores/bots";
 
@@ -13,33 +13,28 @@ const store = useBotsStore();
 const now = useNow();
 onMounted(() => store.init());
 
-// The window is transparent, so it takes its new size at once and only the frame
-// inside it slides. When closing, the slide comes first and the panel stays until its end.
-const wide = ref(false);
+// One at a time, or fast clicks would mix two size changes. When closing, the
+// panel stays until the window is narrow, so no empty right half shows.
 const panelId = ref<string | null>(null);
 const panelBot = computed(() => store.bots.find((b) => b.id === panelId.value));
-let closing: number | undefined;
+async function fit() {
+  if (store.selectedId) {
+    panelId.value = store.selectedId;
+    await growWindow();
+  } else {
+    await shrinkWindow();
+    panelId.value = null;
+  }
+}
+let turn = Promise.resolve();
 watch(
   () => store.selectedId,
-  async (id) => {
-    window.clearTimeout(closing);
-    if (id) {
-      panelId.value = id;
-      await growWindow();
-      wide.value = store.selectedId !== null;
-      return;
-    }
-    wide.value = false;
-    closing = window.setTimeout(() => {
-      panelId.value = null;
-      void shrinkWindow();
-    }, SLIDE_MS);
-  },
+  () => (turn = turn.catch(() => {}).then(fit)),
 );
 </script>
 
 <template>
-  <div class="winframe main" :class="{ wide }" :style="{ transitionDuration: `${SLIDE_MS}ms` }">
+  <div class="winframe">
     <AppTooltip />
     <ToastPop />
     <AppTitlebar title="久世 Discord Host">
@@ -61,14 +56,6 @@ watch(
 </template>
 
 <style scoped>
-/* 12 + list 396 + 12, and open + panel 528 + 12. */
-.main {
-  width: 420px;
-  transition: width ease;
-}
-.main.wide {
-  width: 960px;
-}
 .gear {
   flex: none;
   width: 32px;
