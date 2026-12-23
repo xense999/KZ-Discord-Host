@@ -68,6 +68,7 @@ h1, h2, p { margin: 0; font-size: inherit; } b { font-weight: 700; }
 .stage { justify-content: safe center; } .slot { flex: none; width: 960px; display: flex; } .slot.mid { justify-content: center; }
 /* one outer card holds the list; the 16px right gutter is the scrollbar lane, equal to the left padding */
 .left { flex: none; width: 396px; min-height: 0; display: flex; flex-direction: column; background: var(--card); border: 1px solid var(--cardline); border-radius: 14px; overflow: hidden; } .left .hd { height: 60px; padding: 0 16px; font-size: 16px; } .cs { flex: 1; padding: 14px 0 6px 16px; } .left .two { flex: none; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 12px 16px; border-top: 1px solid var(--line); } .left .two .btn { height: 36px; }
+.nohd .cs { padding-top: 16px; } .w .nohd .cs::-webkit-scrollbar-track { margin-block: 14px 8px; }
 .w .cs::-webkit-scrollbar, .w .log::-webkit-scrollbar { width: 16px; } .w .cs::-webkit-scrollbar-thumb, .w .log::-webkit-scrollbar-thumb { border-width: 6px; } .w .cs::-webkit-scrollbar-track, .w .log::-webkit-scrollbar-track { margin-block: 8px; }
 .cs .r { height: 64px; margin-bottom: 8px; padding: 0 16px 0 18px; background: #2a3547; border: 1px solid var(--line); border-radius: 10px; transition: border-color .15s, background .15s; } .cs .r:hover { background: #2f3b4f; border-color: var(--line2); } .cs .r.on { background: #2e3d58; border-color: var(--ac); }
 .L .pane { flex: none; width: 528px; --px: 20px; } .pane .top { height: 60px; } .pane .top .btn { min-width: 60px; } .pane .bar2 { flex: none; display: flex; align-items: center; gap: 8px; height: 52px; padding: 0 16px 0 20px; font-weight: 700; } .pane .bar2 .btn { height: 32px; } .pane .log { padding-top: 0; }
@@ -76,13 +77,13 @@ h1, h2, p { margin: 0; font-size: inherit; } b { font-weight: 700; }
 </style>
 </head>
 <body>
-<div class="pick"><div id="ps"></div></div>
+<div class="pick"><div id="ps"></div><div id="pt"></div></div>
 <p class="say" id="say"></p>
 <div class="stage" id="stage"></div>
 <script>
 const $ = (s) => document.querySelector(s), $$ = (s) => document.querySelectorAll(s);
 const SCENES = [["main", "平常"], ["open", "點開一隻"], ["crowd", "很多隻"], ["set", "bot 設定"]];
-const S = { scene: "main", back: "main", open: -1, sel: 0, cat: "頻道", err: false };
+const S = { head: false, scene: "main", back: "main", open: -1, sel: 0, cat: "頻道", err: false };
 const L = (t, k, m) => ({ t, k, m });
 const base = [
   { n: "臨時語音", on: true, up: "3 時 12 分", msg: "還有 1 項設定要填", fix: "頻道", full: true, log: [L("13:02:10", "", "小夜 開了頻道「小夜的房間」"), L("12:40:33", "", "頻道「阿哲的房間」沒人了，已刪除"), L("10:50:02", "", "Bot Ready"), L("10:50:01", "s", "已啟動")] },
@@ -100,7 +101,7 @@ const gear = `<button class="gear" aria-label="程式設定"><svg viewBox="0 0 2
 const tb = `<div class="tb">${gear}<b>久世 Discord Host</b><span class="g"></span><button class="win" aria-label="最小化">–</button><button class="win x" aria-label="關閉">×</button></div>`;
 const logs = (b) => { const l = b.log.filter((l) => !S.err || l.k === "e"); return l.map((l) => `<div class="ln ${l.k}"><span>${l.t}</span><span>${l.m}</span></div>`).join("") || `<p class="dim" style="padding:30px;text-align:center">${b.log.length ? "沒有錯誤" : "啟動後才有紀錄"}</p>`; };
 const cur = () => bots()[S.open];
-const mainWin = () => { const b = cur(); return tb + `<div class="m"><div class="left"><div class="hd"><span>BOT</span><span>${bots().length}</span></div><div class="cs scr" data-k="l">${each((b, i) => `<div class="r ${i === S.open ? "on" : ""}" role="button" tabindex="0" aria-expanded="${i === S.open}" data-a="open" data-i="${i}">${lamp(b.on)}${nm(b)}</div>`)}</div><div class="two"><button class="btn">匯入</button><button class="btn pri">新增</button></div></div>${b ? `<section class="pane"><div class="top">${lamp(b.on)}${nm(b)}${sw(b, S.open)}<button class="btn" ${b.on ? "" : "disabled"}>重開</button><button class="btn pri" data-a="set" data-i="${S.open}">設定</button></div><div class="bar2"><span class="g">紀錄</span><button class="btn ${S.err ? "on" : ""}" data-a="err">只看錯誤</button><button class="btn">開啟紀錄檔</button></div><div class="log scr">${logs(b)}</div></section>` : ""}</div>`; };
+const mainWin = () => { const b = cur(); return tb + `<div class="m"><div class="left ${S.head ? "" : "nohd"}">${S.head ? `<div class="hd"><span>BOT</span><span>${bots().length}</span></div>` : ""}<div class="cs scr" data-k="l">${each((b, i) => `<div class="r ${i === S.open ? "on" : ""}" role="button" tabindex="0" aria-expanded="${i === S.open}" data-a="open" data-i="${i}">${lamp(b.on)}${nm(b)}</div>`)}</div><div class="two"><button class="btn">匯入</button><button class="btn pri">新增</button></div></div>${b ? `<section class="pane"><div class="top">${lamp(b.on)}${nm(b)}${sw(b, S.open)}<button class="btn" ${b.on ? "" : "disabled"}>重開</button><button class="btn pri" data-a="set" data-i="${S.open}">設定</button></div><div class="bar2"><span class="g">紀錄</span><button class="btn ${S.err ? "on" : ""}" data-a="err">只看錯誤</button><button class="btn">開啟紀錄檔</button></div><div class="log scr">${logs(b)}</div></section>` : ""}</div>`; };
 
 const inp = (v, n, x = "") => `<input class="in" value="${v}" aria-label="${n}" ${x}>`, tog = (n) => `<div class="yn" role="group" aria-label="${n}"><button class="on" data-a="yn">開</button><button data-a="yn">關</button></div>`;
 const cats = (b) => ({ "連線": [["Discord token", "在 Developer Portal 取得", inp("sample-value", "Discord token", 'type="password"') + `<button class="lk" data-a="eye">顯示</button>`, b.fix === "連線" ? "Discord 不接受這個 token" : ""]],
@@ -115,6 +116,7 @@ let anim = false;
 function draw() {
   const at = {}; $$("[data-k]").forEach((e) => (at[e.dataset.k] = e.scrollTop));
   $("#ps").innerHTML = SCENES.map(([k, t]) => `<button class="${k === (isSet() ? "set" : S.scene === "main" && cur() ? "open" : S.scene) ? "on" : ""}" data-p="scene" data-x="${k}">${t}</button>`).join("");
+  $("#pt").innerHTML = [[0, "沒標題"], [1, "有標題"]].map(([k, t]) => `<button class="${!!k === S.head ? "on" : ""}" data-h="${k}">${t}</button>`).join("");
   $("#say").textContent = isSet() ? "設定是另外一個獨立視窗，不會蓋住主畫面。" : cur() ? "再點同一張卡片就收回去；點別張就換成那一隻。" : "平常只有燈號和名稱。綠燈呼吸是開著，紅燈是沒開。點任何一張卡片，視窗會往右展開。";
   const was = $(".w:not(.set)")?.offsetWidth, to = cur() ? 960 : 420;
   $("#stage").innerHTML = `<div class="slot ${isSet() ? "mid" : ""}"><div class="w host ${isSet() ? "set" : "L"}">${isSet() ? setWin() : mainWin()}</div></div>`;
@@ -123,6 +125,7 @@ function draw() {
 }
 const go = (x) => { if (x === "set") S.sel = Math.max(S.open, 0); else { S.back = x === "crowd" ? "crowd" : "main"; if (x === "main") S.open = -1; if (x === "open") S.open = Math.max(S.open, 0); } if (S.open >= (x === "crowd" ? crowd : base).length) S.open = 0; if (x === "set") S.cat = bots()[S.sel].fix || "連線"; S.scene = x === "open" ? "main" : x; anim = x === "main" || x === "open"; };
 addEventListener("click", (e) => {
+  const q = e.target.closest("[data-h]"); if (q) { S.head = q.dataset.h === "1"; return draw(); }
   const p = e.target.closest("[data-p]");
   if (p) { go(p.dataset.x); return draw(); }
   const a = e.target.closest("[data-a]"); if (!a) return; const i = +a.dataset.i;
@@ -138,7 +141,7 @@ addEventListener("click", (e) => {
   draw();
 });
 addEventListener("keydown", (e) => { if ((e.key === "Enter" || e.key === " ") && e.target.matches(".cs .r")) { const i = e.target.dataset.i; e.preventDefault(); e.target.click(); $(`.cs .r[data-i="${i}"]`)?.focus(); } });
-const h = new URLSearchParams(location.hash.slice(1)); if (h.has("s")) go(h.get("s")); if (h.has("o")) S.open = +h.get("o");
+const h = new URLSearchParams(location.hash.slice(1)); if (h.has("t")) S.head = h.get("t") === "1"; if (h.has("s")) go(h.get("s")); if (h.has("o")) S.open = +h.get("o");
 draw();
 </script>
 </body>
