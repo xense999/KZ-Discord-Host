@@ -19,7 +19,25 @@ pub enum ConfigError {
     Parse(#[from] serde_json::Error),
 }
 
-#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq, Default)]
+/// What kind of value a setting takes; decides the input control and the check.
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, Default)]
+#[serde(rename_all = "lowercase")]
+pub enum EnvKind {
+    #[default]
+    Text,
+    Secret,
+    /// A Discord ID (channel, role, user...).
+    Id,
+    Number,
+    /// `true` / `false`.
+    Toggle,
+    /// One of `options`.
+    Choice,
+}
+
+/// One setting of a bot, handed to it as an environment variable. Everything
+/// but `name` and `value` is a copy of what the bot's bot.toml says about it.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 #[serde(default)]
 pub struct EnvVar {
     pub name: String,
@@ -27,6 +45,86 @@ pub struct EnvVar {
     pub secret: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub description: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub label: Option<String>,
+    #[serde(rename = "type")]
+    pub kind: EnvKind,
+    pub required: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub default: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub group: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub min: Option<i64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub max: Option<i64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub unit: Option<String>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub options: Vec<String>,
+    /// Listed in bot.toml, as opposed to added by hand.
+    pub declared: bool,
+    /// Appeared in bot.toml after the bot was added; cleared by the next save.
+    pub is_new: bool,
+}
+
+impl Default for EnvVar {
+    fn default() -> Self {
+        Self {
+            name: String::new(),
+            value: String::new(),
+            secret: false,
+            description: None,
+            label: None,
+            kind: EnvKind::Text,
+            // Variables saved before `required` existed all had to be filled in.
+            required: true,
+            default: None,
+            group: None,
+            min: None,
+            max: None,
+            unit: None,
+            options: Vec::new(),
+            declared: false,
+            is_new: false,
+        }
+    }
+}
+
+impl EnvVar {
+    pub fn title(&self) -> &str {
+        self.label.as_deref().unwrap_or(&self.name)
+    }
+
+    /// Why the bot must not be started with this value, in the user's words.
+    pub fn problem(&self) -> Option<String> {
+        if self.name.is_empty() {
+            return None;
+        }
+        let value = self.value.trim();
+        if value.is_empty() {
+            return self.required.then(|| "還沒填".into());
+        }
+        match self.kind {
+            EnvKind::Id if !((17..=20).contains(&value.len()) && value.bytes().all(|b| b.is_ascii_digit())) => {
+                Some("要貼 Discord 連結，或 17 到 20 位數字的 ID".into())
+            }
+            EnvKind::Number => {
+                let ok = value
+                    .parse::<i64>()
+                    .is_ok_and(|n| self.min.is_none_or(|m| n >= m) && self.max.is_none_or(|m| n <= m));
+                (!ok).then(|| match (self.min, self.max) {
+                    (Some(a), Some(b)) => format!("要填 {a} 到 {b} 的整數"),
+                    (Some(a), None) => format!("要填 {a} 以上的整數"),
+                    (None, Some(b)) => format!("要填 {b} 以下的整數"),
+                    (None, None) => "要填整數".into(),
+                })
+            }
+            EnvKind::Toggle if !matches!(value, "true" | "false") => Some("要選開或關".into()),
+            EnvKind::Choice if !self.options.iter().any(|o| o == value) => Some("要選一個".into()),
+            _ => None,
+        }
+    }
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
@@ -73,18 +171,42 @@ impl BotSpec {
         if self.id.is_empty() {
             self.id = Self::new_id();
         }
+        self.env.retain_mut(|v| {
+            v.name = v.name.trim().to_string();
+            v.value = v.value.trim().to_string();
+            v.is_new = false;
+            !v.name.is_empty()
+        });
         Ok(())
     }
 
-    /// Names of listed variables that still have no value.
-    pub fn missing_env(&self) -> Vec<&str> {
-        self.env.iter().filter(|v| !v.name.is_empty() && v.value.is_empty()).map(|v| v.name.as_str()).collect()
+    /// Settings that keep the bot from starting.
+    pub fn problems(&self) -> usize {
+        self.env.iter().filter(|v| v.problem().is_some()).count()
+    }
+
+    /// The same as one sentence, or None when the bot can start.
+    pub fn problem_text(&self) -> Option<String> {
+        let (blank, wrong): (Vec<_>, Vec<_>) =
+            self.env.iter().filter(|v| v.problem().is_some()).partition(|v| v.value.trim().is_empty());
+        let list = |vars: &[&EnvVar]| vars.iter().map(|v| v.title()).collect::<Vec<_>>().join("、");
+        let mut parts = Vec::new();
+        if !blank.is_empty() {
+            parts.push(format!("還沒填 {}", list(&blank)));
+        }
+        if !wrong.is_empty() {
+            parts.push(format!("要改正 {}", list(&wrong)));
+        }
+        (!parts.is_empty()).then(|| parts.join("，"))
     }
 
     /// True when both definitions would launch the same process. Name,
     /// autostart and hints do not matter to a bot that is already running.
     pub fn launches_same(&self, other: &Self) -> bool {
-        let env = |s: &Self| s.env.iter().map(|v| (v.name.clone(), v.value.clone())).collect::<Vec<_>>();
+        // Blank values are not passed on, and order means nothing to the bot.
+        let env = |s: &Self| -> std::collections::BTreeMap<String, String> {
+            s.env.iter().filter(|v| !v.value.is_empty()).map(|v| (v.name.clone(), v.value.clone())).collect()
+        };
         self.exe == other.exe
             && self.args == other.args
             && self.effective_cwd() == other.effective_cwd()
@@ -105,11 +227,13 @@ impl BotSpec {
 pub struct Config {
     pub schema_version: u32,
     pub bots: Vec<BotSpec>,
+    /// Show a Windows notification when a bot keeps failing.
+    pub notify_failing: bool,
 }
 
 impl Default for Config {
     fn default() -> Self {
-        Self { schema_version: SCHEMA_VERSION, bots: Vec::new() }
+        Self { schema_version: SCHEMA_VERSION, bots: Vec::new(), notify_failing: true }
     }
 }
 
@@ -144,6 +268,10 @@ fn migrate_dir(old: &Path, new: &Path) {
 
 pub fn config_path() -> PathBuf {
     app_dir().join(CONFIG_FILE_NAME)
+}
+
+pub fn history_path() -> PathBuf {
+    app_dir().join("history.json")
 }
 
 pub fn logs_dir() -> PathBuf {
@@ -210,10 +338,11 @@ mod tests {
                     name: "DISCORD_TOKEN".into(),
                     value: "t0k".into(),
                     secret: true,
-                    description: None,
+                    ..Default::default()
                 }],
                 autostart: true,
             }],
+            notify_failing: false,
         }
     }
 
@@ -314,6 +443,38 @@ mod tests {
         assert!(blank.normalize().is_err());
         let mut no_exe = BotSpec { name: "x".into(), ..Default::default() };
         assert!(no_exe.normalize().is_err());
+    }
+
+    #[test]
+    fn problems_follow_the_kind_and_blank_optional_is_fine() {
+        let var = |kind, value: &str| EnvVar { name: "X".into(), kind, value: value.into(), ..Default::default() };
+        assert_eq!(var(EnvKind::Text, " ").problem().as_deref(), Some("還沒填"));
+        assert!(EnvVar { required: false, ..var(EnvKind::Id, "") }.problem().is_none());
+        assert!(var(EnvKind::Id, "1071376637800763412").problem().is_none());
+        assert!(var(EnvKind::Id, "10713").problem().is_some());
+        let range = |v| EnvVar { min: Some(0), max: Some(99), ..var(EnvKind::Number, v) };
+        assert!(range("99").problem().is_none());
+        assert_eq!(range("100").problem().as_deref(), Some("要填 0 到 99 的整數"));
+        assert!(range("1.5").problem().is_some());
+        assert!(var(EnvKind::Toggle, "yes").problem().is_some());
+        let choice = |v| EnvVar { options: vec!["a".into()], ..var(EnvKind::Choice, v) };
+        assert!(choice("a").problem().is_none() && choice("b").problem().is_some());
+
+        let bot = BotSpec {
+            env: vec![EnvVar { label: Some("頻道".into()), ..var(EnvKind::Id, "1") }, var(EnvKind::Secret, "")],
+            ..Default::default()
+        };
+        assert_eq!(bot.problems(), 2);
+        assert_eq!(bot.problem_text().as_deref(), Some("還沒填 X，要改正 頻道"));
+    }
+
+    #[test]
+    fn blank_values_and_order_do_not_need_a_relaunch() {
+        let var = |n: &str, v: &str| EnvVar { name: n.into(), value: v.into(), ..Default::default() };
+        let a = BotSpec { env: vec![var("A", "1"), var("B", "2")], ..Default::default() };
+        let b = BotSpec { env: vec![var("B", "2"), var("A", "1"), var("C", "")], ..Default::default() };
+        assert!(a.launches_same(&b));
+        assert!(!a.launches_same(&BotSpec { env: vec![var("A", "1")], ..Default::default() }));
     }
 
     #[test]

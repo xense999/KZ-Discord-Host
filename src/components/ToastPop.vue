@@ -37,8 +37,8 @@ watch(text, (msg) => {
   padding: 9px 18px;
   font-size: 15px;
   font-weight: 600;
-  color: #fff;
-  background: var(--danger);
+  color: var(--text-on-accent);
+  background: var(--bad);
   border-radius: 20px;
   cursor: pointer;
 }
@@ -48,8 +48,8 @@ watch(text, (msg) => {
 }
 .toast.notice {
   color: var(--text-strong);
-  background: var(--float);
-  box-shadow: 0 0 0 1px var(--accent-line), var(--shadow-row-hover);
+  background: var(--bar);
+  box-shadow: 0 0 0 1px var(--accent), var(--shadow-float);
 }
 .toast-enter-active,
 .toast-leave-active {

@@ -2,6 +2,7 @@ import { createApp } from "vue";
 import { createPinia } from "pinia";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import App from "./App.vue";
+import BotWindow from "./BotWindow.vue";
 import SettingsWindow from "./SettingsWindow.vue";
 import "./styles.css";
 import { lockScale } from "./scale";
@@ -39,7 +40,7 @@ document.addEventListener(
   true,
 );
 
-// One bundle, two windows (tauri.conf.json): each shows the view named by its label.
-const root = getCurrentWindow().label === "settings" ? SettingsWindow : App;
-createApp(root).use(createPinia()).mount("#app");
+// One bundle, three windows (tauri.conf.json): each shows the view named by its label.
+const views = { settings: SettingsWindow, bot: BotWindow };
+createApp(views[getCurrentWindow().label as keyof typeof views] ?? App).use(createPinia()).mount("#app");
 void lockScale();

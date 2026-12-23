@@ -3,37 +3,62 @@
 <head><meta charset="UTF-8" /><title>preview</title>
 <style>html,body{background:#3a4250 !important} #app{width:var(--pw)!important;height:var(--ph)!important}</style>
 <script>
-// Fake Tauri backend: renders the real app with sample data. Query: win, w, h, click=sel@i,...
+// Fake Tauri backend: renders the real app with sample data.
+// Query: win, w, h, open=<bot id|new> (popup windows), empty, long, click=sel@i,...
 const q = new URLSearchParams(location.search);
-document.documentElement.style.setProperty("--pw", (q.get("w") || 420) + "px");
-document.documentElement.style.setProperty("--ph", (q.get("h") || 640) + "px");
-const now = Date.now(), env = (name, value) => ({ name, value, secret: true });
+const size = (w, h) => { document.documentElement.style.setProperty("--pw", w + "px"); document.documentElement.style.setProperty("--ph", h + "px"); };
+size(q.get("w") || 1000, q.get("h") || 660);
+const now = Date.now(), DAY = 864e5;
+const env = (name, value, x = {}) => ({ name, value, secret: x.type === "secret", type: "text", required: true, declared: true, is_new: false, ...x });
+const TOKEN = (v) => env("DISCORD_TOKEN", v, { type: "secret", group: "連線", label: "Discord token", description: "在 Developer Portal 取得" });
+const voice = [TOKEN("sample-value"), env("TRIGGER_CHANNEL_ID", "1071376637800763412", { type: "id", group: "頻道", label: "觸發頻道", description: "進入後就開一個新頻道" }),
+  env("CATEGORY_ID", "1071401654068461578", { type: "id", group: "頻道", label: "建立在哪個類別", description: "新頻道放在這個類別底下" }),
+  env("DEFAULT_LIMIT", "0", { type: "number", required: false, default: "0", unit: "人", max: 99, group: "房間預設", label: "預設人數上限", description: "0 代表不限人數", is_new: true }),
+  env("LOG_CHANNEL_ID", "", { type: "id", group: "頻道", label: "紀錄頻道", description: "開關頻道時在這裡留言", is_new: true })];
+const many = [...voice.map((v) => ({ ...v, is_new: false })),
+  env("LANG", "繁中", { type: "choice", options: ["繁中", "英文", "日文"], label: "語言", group: "連線" }), env("BITRATE", "64", { type: "number", unit: "kbps", label: "音質", group: "房間預設" }),
+  env("ROOM_NAME", "{名字}的房間", { label: "房間名稱", group: "房間預設" }), env("CAN_KICK", "true", { type: "toggle", label: "可以踢人", group: "控制面板" }), env("CAN_RENAME", "false", { type: "toggle", label: "可以改名", group: "控制面板" })];
 const bot = (id, name, exe, autostart, e) => ({ id, name, exe, args: [], env: e, autostart });
 const bots = q.get("empty") ? [] : [
-  bot("1", "Xense Bot", "C:\\bots\\xense\\xense-bot.exe", true, [env("DISCORD_TOKEN", "sample-value"), env("GUILD_ID", "1234567890")]),
-  bot("2", "KZ Temp Voice", "C:\\bots\\kz-temp-voice\\kz-temp-voice.exe", true, [env("DISCORD_TOKEN", "")]),
-  bot("3", "測試用 bot", "C:\\bots\\test\\bot.exe", false, []),
+  bot("1", "Xense Bot", "C:\\bots\\xense\\xense-bot.exe", true, [TOKEN("sample-value")]),
+  bot("2", "臨時語音", "C:\\bots\\kz-discord\\kz-discord.exe", true, q.get("long") ? many : voice),
+  bot("3", "音樂 bot", "C:\\bots\\music\\music.exe", false, [TOKEN("wrong")]),
+  bot("4", "抽獎 bot", "C:\\bots\\test\\bot.exe", false, []),
 ];
+for (let i = 5; i <= +(q.get("n") || 0); i++) bots.push(bot(String(i), `測試 bot ${i}`, `C:\\bots\\t${i}.exe`, false, []));
 const st = [
-  { id: "1", restarts: 2, last_error: null, needs_restart: true, state: { kind: "running", pid: 4312, since_ms: now - 93780000 } },
-  { id: "2", restarts: 1, last_error: "bot 自己結束（代碼 1）", needs_restart: false, state: { kind: "backoff", until_ms: now + 24000, attempt: 3 } },
-  { id: "3", restarts: 0, last_error: "還沒填 DISCORD_TOKEN", needs_restart: false, state: { kind: "stopped" } },
+  { id: "1", restarts: 1, last_error: null, needs_restart: false, problems: 0, state: { kind: "running", pid: 4312, since_ms: now - 93780000 } },
+  { id: "2", restarts: 0, last_error: null, needs_restart: false, problems: 1, state: { kind: "running", pid: 11, since_ms: now - 11520000 } },
+  { id: "3", restarts: 4, last_error: "bot 自己結束（代碼 1）", needs_restart: false, problems: 0, state: { kind: "backoff", until_ms: now + 24000, attempt: 3 } },
+  { id: "4", restarts: 0, last_error: null, needs_restart: false, problems: 0, state: { kind: "stopped" } },
 ];
-const L = (s, stream, line) => ({ ts: "2026-12-23T14:02:" + s + ".000", stream, line });
-const tail = [L("01", "system", "已啟動（pid 4312）"), L("02", "stdout", "Bot Ready: Xense#4821"), L("02", "stdout", "已註冊 4 個指令"),
-  L("18", "stdout", "/filter 由 小夜 使用"), L("33", "stderr", "warning: gateway heartbeat was late by 1200 ms"), L("41", "stdout", "/quick_report 送出成功")];
-let cb = 0;
+for (const b of bots.slice(4)) st.push({ id: b.id, restarts: 0, last_error: null, needs_restart: false, problems: 0, state: { kind: "stopped" } });
+const d = new Date(), today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+const L = (t, stream, line) => ({ ts: `${today}T${t}.000`, stream, line });
+const tails = { 1: [L("08:00:01", "system", "已啟動（pid 4312）"), L("08:00:02", "stdout", "✅ Bot Ready: Xense"), L("09:40:18", "stdout", "/filter 由 小夜 使用"), L("11:06:33", "stderr", "warning: gateway heartbeat was late by 1200 ms"), L("11:20:00", "stderr", "Interaction error: Unknown interaction"), L("13:55:41", "stdout", "/quick_report 送出成功")],
+  2: [L("10:50:01", "system", "已啟動（pid 11）"), L("10:50:02", "stdout", "Bot Ready")],
+  3: [L("14:01:00", "system", "已啟動（pid 9）"), L("14:01:01", "stderr", "Client error: Invalid token"), L("14:01:01", "system", "程序結束（exit code 1）"), L("14:01:01", "system", "24 秒後自動重開（第 4 次）")] };
+const spans = { 1: [{ from: now - DAY, to: now, up: true }], 2: [{ from: now - DAY, to: now - DAY / 4, up: true }, { from: now - DAY / 4, to: now - DAY / 4.3, up: false }, { from: now - DAY / 4.3, to: now, up: true }], 3: [{ from: now - DAY / 1.2, to: now - DAY / 9, up: true }, { from: now - DAY / 9, to: now, up: false }] };
+const check = (v) => (!v.value ? (v.required ? "還沒填" : null) : null);
+const label = q.get("win") || "main", cbs = [], heard = {};
+window.__calls = [];
+const own = { "plugin:event|listen": (a) => { heard[a.event] = cbs[a.handler]; }, get_log_tail: (a) => tails[a.id] ?? [], get_history: (a) => spans[a.id] ?? [], check_env: (a) => a.env.map(check),
+  "plugin:window|set_size": (a) => { const s = JSON.parse(JSON.stringify(a.value)).Logical; size(s.width, s.height); }, "plugin:dialog|open": () => "C:\\bots\\new\\new-bot.exe", draft_bot: () => bot("new", "新的語音 bot", "C:\\bots\\new\\new-bot.exe", true, voice.map((v) => ({ ...v, value: v.default ?? "", is_new: false }))), upsert_bot: (a) => a.spec };
+const fixed = { list_bots: bots, list_status: st, get_host_autostart: true, get_notify_failing: true, startup_notice: q.get("notice"), config_path: "C:\\Users\\me\\AppData\\Roaming\\KZ Discord Host\\config.json",
+  "plugin:window|inner_size": { width: innerWidth, height: innerHeight }, "plugin:window|scale_factor": 1, "plugin:window|outer_position": { x: 0, y: 0 }, "plugin:window|inner_position": { x: 0, y: 0 }, "plugin:window|is_visible": false };
 window.__TAURI_INTERNALS__ = {
-  metadata: { currentWindow: { label: q.get("win") || "main" }, currentWebview: { label: q.get("win") || "main" } },
-  transformCallback: () => ++cb,
-  invoke: async (cmd) => ({ "plugin:dialog|open": "C:\\bots\\xense", import_bot_folder: { ...bots[0], id: "new" }, list_bots: bots, list_status: st, get_log_tail: tail, get_host_autostart: true, startup_notice: q.get("notice"),
-    config_path: "C:\\Users\\me\\AppData\\Roaming\\KZ Discord Host\\config.json",
-    "plugin:window|inner_size": { width: innerWidth, height: innerHeight }, "plugin:window|scale_factor": 1 })[cmd] ?? null,
+  metadata: { currentWindow: { label }, currentWebview: { label } },
+  transformCallback: (f) => cbs.push(f) - 1,
+  invoke: async (cmd, a) => { __calls.push([cmd, a]); return own[cmd] ? own[cmd](a) ?? null : fixed[cmd] ?? null; },
 };
 window.__TAURI_EVENT_PLUGIN_INTERNALS__ = { unregisterListener: () => {} };
-addEventListener("load", () => (q.get("click") || "").split(",").filter(Boolean).forEach((c, n) =>
-  setTimeout(() => { const [s, i] = c.split("@"); const el = document.querySelectorAll(s)[+(i || 0)];
-    if (el?.tagName === "INPUT") { el.value += "!"; el.dispatchEvent(new Event("input")); } else el?.click(); }, 400 + n * 300)));
+addEventListener("load", () => {
+  // measure=<selectors>: left/right edges, read by measure.py through --dump-dom.
+  if (q.get("measure")) setTimeout(() => { document.body.dataset.m = JSON.stringify(q.get("measure").split(",").map((s) => [s, [...document.querySelectorAll(s)].filter((e) => e.offsetParent).slice(0, 4).map((e) => { const r = e.getBoundingClientRect(); return [r.left, r.right, r.top]; })])); }, 3000);
+  if (label !== "main") setTimeout(() => heard[label === "bot" ? "open-bot" : "prefs-open"]?.({ payload: q.get("open") === "new" ? null : q.get("open") }), 300);
+  (q.get("click") || "").split(",").filter(Boolean).forEach((c, n) => setTimeout(() => { const [s, i] = c.split("@"); const el = document.querySelectorAll(s)[+(i || 0)];
+    if (el?.tagName === "INPUT") { el.value += "9"; el.dispatchEvent(new Event("input", { bubbles: true })); } else el?.click(); }, 1200 + n * 300));
+});
 </script></head>
 <body><div id="app"></div><script type="module" src="/src/main.ts"></script></body>
 </html>

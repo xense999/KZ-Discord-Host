@@ -2,11 +2,17 @@
 
 use tauri::menu::{Menu, MenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
-use tauri::{AppHandle, Manager};
+use tauri::{AppHandle, Emitter, Manager};
 
 pub const MAIN_WINDOW: &str = "main";
 /// Declared in tauri.conf.json, created hidden at startup and reused on every open.
 pub const SETTINGS_WINDOW: &str = "settings";
+/// Settings of one bot, or the form for a new one.
+pub const BOT_WINDOW: &str = "bot";
+/// Tells the bot window which bot to show (null = add one).
+pub const EVENT_OPEN_BOT: &str = "open-bot";
+/// Tells the settings window to read its values again.
+pub const EVENT_OPEN_SETTINGS: &str = "prefs-open";
 const MENU_SHOW: &str = "show";
 const MENU_QUIT: &str = "quit";
 
@@ -15,7 +21,13 @@ pub fn show_main(app: &AppHandle) {
 }
 
 pub fn show_settings(app: &AppHandle) {
+    let _ = app.emit_to(SETTINGS_WINDOW, EVENT_OPEN_SETTINGS, ());
     show(app, SETTINGS_WINDOW);
+}
+
+pub fn show_bot(app: &AppHandle, id: Option<String>) {
+    let _ = app.emit_to(BOT_WINDOW, EVENT_OPEN_BOT, id);
+    show(app, BOT_WINDOW);
 }
 
 fn show(app: &AppHandle, label: &str) {

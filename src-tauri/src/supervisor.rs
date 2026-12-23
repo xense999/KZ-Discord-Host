@@ -47,6 +47,8 @@ pub struct StateEvent {
     pub last_error: Option<String>,
     /// The running process still uses the settings from before an edit.
     pub needs_restart: bool,
+    /// How many settings still have to be filled in or corrected.
+    pub problems: usize,
 }
 
 #[derive(Serialize, Clone, Debug, PartialEq, Eq)]
@@ -107,6 +109,7 @@ impl Shared {
             restarts: self.restarts.load(Ordering::Relaxed),
             last_error: self.last_error.lock().unwrap().clone(),
             needs_restart,
+            problems: self.spec.lock().unwrap().problems(),
         }
     }
 }
@@ -222,13 +225,13 @@ impl Supervisor {
         if slot.run.is_some() {
             return Err(format!("「{}」已在執行中", slot.shared.spec.lock().unwrap().name));
         }
-        let missing = missing_reason(&slot.shared.spec.lock().unwrap());
+        let missing = slot.shared.spec.lock().unwrap().problem_text();
         slot.shared.set_error(missing.clone());
         slot.shared.restarts.store(0, Ordering::Relaxed);
         if let Some(reason) = missing {
             slot.shared.log(Stream::System, format!("沒有啟動：{reason}"));
             slot.shared.emit_status();
-            return Err(format!("{reason}。請按「編輯」補上，用不到的就刪掉那一列"));
+            return Err(format!("{reason}。請按「設定」補上"));
         }
         let (stop_tx, stop_rx) = oneshot::channel();
         let done = tauri::async_runtime::spawn(supervise(slot.shared.clone(), stop_rx));
@@ -294,16 +297,11 @@ async fn finish_run(
     }
 }
 
-fn missing_reason(spec: &BotSpec) -> Option<String> {
-    let missing = spec.missing_env();
-    (!missing.is_empty()).then(|| format!("還沒填 {}", missing.join("、")))
-}
-
 fn not_found(id: &str) -> String {
     format!("找不到 bot：{id}")
 }
 
-fn now_ms() -> i64 {
+pub fn now_ms() -> i64 {
     chrono::Utc::now().timestamp_millis()
 }
 
@@ -337,7 +335,7 @@ async fn supervise(shared: Arc<Shared>, mut stop_rx: oneshot::Receiver<()>) {
         shared.set_state(BotState::Starting);
         let spec = shared.spec.lock().unwrap().clone();
         *shared.launched.lock().unwrap() = Some(spec.clone());
-        let launch = match missing_reason(&spec) {
+        let launch = match spec.problem_text() {
             Some(reason) => Err(reason),
             None => process::spawn(&spec).map_err(|e| match e.kind() {
                 std::io::ErrorKind::NotFound => "找不到執行檔".to_string(),

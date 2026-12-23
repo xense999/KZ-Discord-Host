@@ -1,46 +1,42 @@
 <script setup lang="ts">
-import { onMounted, watch } from "vue";
-import { LogicalSize, getCurrentWindow } from "@tauri-apps/api/window";
+import { onMounted } from "vue";
 import AppTitlebar from "./components/AppTitlebar.vue";
 import AppTooltip from "./components/AppTooltip.vue";
+import BotPage from "./components/BotPage.vue";
+import LogCard from "./components/LogCard.vue";
+import SideNav from "./components/SideNav.vue";
 import ToastPop from "./components/ToastPop.vue";
-import HomePage from "./views/HomePage.vue";
+import { useNow } from "./status";
 import { useBotsStore } from "./stores/bots";
 
 const store = useBotsStore();
-
+const now = useNow();
 onMounted(() => store.init());
-
-// Fixed-size window, as in the original design: the list alone is narrow;
-// selecting a bot (or opening the add/edit form) grows it to the right.
-// Collapsed width matches 久世登入器 (420).
-const COLLAPSED_WIDTH = 420;
-const EXPANDED_WIDTH = 960;
-const HEIGHT = 640;
-watch(
-  () => store.expanded,
-  (expanded) => {
-    void getCurrentWindow().setSize(new LogicalSize(expanded ? EXPANDED_WIDTH : COLLAPSED_WIDTH, HEIGHT));
-  },
-);
-
-
 </script>
 
 <template>
   <div class="winframe">
     <AppTooltip />
     <ToastPop />
-    <AppTitlebar title="久世 Discord Host" @open-settings="store.openSettings()" />
+    <AppTitlebar title="久世 Discord Host" />
 
     <div v-if="store.startupNotice" class="notice">
-      <span>設定檔讀取失敗，這次以空白設定啟動。{{ store.startupNotice }}</span>
-      <button class="plain sm" @click="store.startupNotice = null">知道了</button>
+      <span class="grow">設定檔讀取失敗，這次以空白設定啟動。{{ store.startupNotice }}</span>
+      <button class="btn" @click="store.startupNotice = null">知道了</button>
     </div>
 
-    <main class="content">
-      <HomePage />
-    </main>
+    <div class="body">
+      <SideNav :now="now" />
+      <main class="page">
+        <div v-if="!store.bots.length" class="hello">
+          <h1>還沒有 bot</h1>
+          <p class="dim">選一個 bot 的 exe，要填的設定會自動列出來</p>
+          <button class="btn primary" @click="store.openBotWindow(null)">加入 bot</button>
+        </div>
+        <LogCard v-else-if="store.page === 'logs'" title="全部紀錄" :bots="store.bots" />
+        <BotPage v-else-if="store.selected" :key="store.selected.id" :bot="store.selected" :now="now" />
+      </main>
+    </div>
   </div>
 </template>
 
@@ -49,22 +45,34 @@ watch(
   flex: none;
   display: flex;
   align-items: center;
-  gap: var(--sp-3);
-  padding: 8px var(--sp-4);
+  gap: 12px;
+  padding: 10px 12px 10px 18px;
   font-size: 14px;
-  color: var(--warn);
-  background: var(--bg-2);
-  border-bottom: 0.5px solid var(--border);
+  font-weight: 600;
+  color: var(--bad);
+  background: var(--bad-bg);
+  border-bottom: 1px solid var(--line);
 }
-.notice span {
-  flex: 1;
-  min-width: 0;
-}
-
-.content {
+.body {
   flex: 1;
   min-height: 0;
   display: flex;
+}
+.page {
+  flex: 1;
+  min-width: 0;
+  display: flex;
   flex-direction: column;
+  gap: 16px;
+  padding: 18px 20px 20px;
+}
+.hello {
+  margin: auto;
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+}
+.hello h1 {
+  font-size: 22px;
 }
 </style>

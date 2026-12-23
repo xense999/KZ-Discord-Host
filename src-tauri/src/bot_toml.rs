@@ -1,25 +1,23 @@
-//! `bot.toml` import: turn a bot folder into a `BotSpec` (secret values left empty).
+//! `bot.toml`: what a bot says about itself. Fills in a new bot and keeps the
+//! settings of an existing one in step with the file. Secret values are never read from it.
 
 use std::path::{Path, PathBuf};
 
 use serde::Deserialize;
 
-use crate::config::{BotSpec, EnvVar};
+use crate::config::{BotSpec, EnvKind, EnvVar};
 
 pub const MANIFEST_FILE_NAME: &str = "bot.toml";
 
+/// How far above the exe the manifest may sit (`bin\\bot.exe`, `target\\release\\bot.exe`).
+const MAX_LEVELS: usize = 3;
+
 #[derive(Debug, thiserror::Error)]
-pub enum ImportError {
-    #[error("資料夾裡沒有 {MANIFEST_FILE_NAME}：{0}")]
-    Missing(PathBuf),
+pub enum ManifestError {
     #[error("讀取 {MANIFEST_FILE_NAME} 失敗：{0}")]
     Io(#[from] std::io::Error),
     #[error("{MANIFEST_FILE_NAME} 格式錯誤：{0}")]
     Parse(#[from] toml::de::Error),
-    #[error("{MANIFEST_FILE_NAME} 的 name 不可為空")]
-    EmptyName,
-    #[error("找不到執行檔：{0}")]
-    ExeNotFound(PathBuf),
 }
 
 #[derive(Deserialize)]
@@ -38,55 +36,138 @@ struct Manifest {
 #[derive(Deserialize)]
 struct ManifestEnv {
     name: String,
+    label: Option<String>,
+    #[serde(rename = "type", default)]
+    kind: EnvKind,
+    /// Older spelling of `type = "secret"`.
     #[serde(default)]
     secret: bool,
+    required: Option<bool>,
+    #[serde(alias = "value")]
+    default: Option<toml::Value>,
     description: Option<String>,
-    value: Option<String>,
+    group: Option<String>,
+    min: Option<i64>,
+    max: Option<i64>,
+    unit: Option<String>,
+    #[serde(default)]
+    options: Vec<String>,
 }
 
 fn default_true() -> bool {
     true
 }
 
+impl ManifestEnv {
+    /// The setting as a new bot gets it: the default value filled in.
+    fn into_var(self) -> EnvVar {
+        let secret = self.secret || self.kind == EnvKind::Secret;
+        let kind = if secret { EnvKind::Secret } else { self.kind };
+        let default = match self.default {
+            _ if secret => None,
+            Some(toml::Value::String(s)) => Some(s),
+            Some(other) => Some(other.to_string()),
+            None if kind == EnvKind::Toggle => Some("false".into()),
+            None => None,
+        }
+        .filter(|s| !s.is_empty());
+        EnvVar {
+            name: self.name.trim().to_string(),
+            value: default.clone().unwrap_or_default(),
+            secret,
+            description: self.description,
+            label: self.label,
+            kind,
+            required: self.required.unwrap_or(default.is_none()),
+            default,
+            group: self.group,
+            min: self.min,
+            max: self.max,
+            unit: self.unit,
+            options: self.options,
+            declared: true,
+            is_new: false,
+        }
+    }
+}
+
 fn resolve(base: &Path, p: &Path) -> PathBuf {
     if p.is_absolute() { p.to_path_buf() } else { base.join(p) }
 }
 
-/// Parse `<dir>/bot.toml`. Relative paths resolve against `dir`; `cwd` defaults to `dir`.
-pub fn import(dir: &Path) -> Result<BotSpec, ImportError> {
-    let manifest_path = dir.join(MANIFEST_FILE_NAME);
-    if !manifest_path.is_file() {
-        return Err(ImportError::Missing(manifest_path));
+fn same_file(a: &Path, b: &Path) -> bool {
+    match (a.canonicalize(), b.canonicalize()) {
+        (Ok(a), Ok(b)) => a == b,
+        _ => false,
     }
-    let text = std::fs::read_to_string(&manifest_path)?;
-    let m: Manifest = toml::from_str(&text)?;
-    if m.name.trim().is_empty() {
-        return Err(ImportError::EmptyName);
+}
+
+/// The manifest that describes `exe`, with its folder. One that names another
+/// exe is not about this bot. A broken file is reported only when it sits
+/// right next to the exe; further up it may belong to something else.
+fn find(exe: &Path) -> Result<Option<(PathBuf, Manifest)>, ManifestError> {
+    for (level, dir) in exe.ancestors().skip(1).take(MAX_LEVELS).enumerate() {
+        let path = dir.join(MANIFEST_FILE_NAME);
+        if !path.is_file() {
+            continue;
+        }
+        let manifest = std::fs::read_to_string(&path)
+            .map_err(ManifestError::from)
+            .and_then(|text| toml::from_str::<Manifest>(&text).map_err(ManifestError::from));
+        match manifest {
+            Ok(m) if same_file(&resolve(dir, &m.exe), exe) => return Ok(Some((dir.to_path_buf(), m))),
+            Err(e) if level == 0 => return Err(e),
+            _ => {}
+        }
     }
-    let exe = resolve(dir, &m.exe);
-    if !exe.is_file() {
-        return Err(ImportError::ExeNotFound(exe));
-    }
-    let cwd = Some(m.cwd.map(|c| resolve(dir, &c)).unwrap_or_else(|| dir.to_path_buf()));
-    let env = m
-        .env
-        .into_iter()
-        .map(|e| EnvVar {
-            name: e.name,
-            value: if e.secret { String::new() } else { e.value.unwrap_or_default() },
-            secret: e.secret,
-            description: e.description,
-        })
-        .collect();
+    Ok(None)
+}
+
+/// A new bot for `exe`. Without a manifest only the name can be guessed.
+pub fn draft(exe: &Path) -> Result<BotSpec, ManifestError> {
+    let stem = exe.file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_default();
+    let base = BotSpec { id: BotSpec::new_id(), name: stem, exe: exe.to_path_buf(), ..Default::default() };
+    let Some((dir, m)) = find(exe)? else { return Ok(base) };
+    let name = m.name.trim();
     Ok(BotSpec {
-        id: BotSpec::new_id(),
-        name: m.name.trim().to_string(),
-        exe,
+        name: if name.is_empty() { base.name.clone() } else { name.to_string() },
         args: m.args,
-        cwd,
-        env,
+        cwd: Some(m.cwd.map(|c| resolve(&dir, &c)).unwrap_or(dir)),
+        env: m.env.into_iter().map(ManifestEnv::into_var).collect(),
         autostart: m.autostart,
+        ..base
     })
+}
+
+/// Bring `spec.env` in step with the manifest next to its exe: descriptions
+/// and order come from the file, values stay the user's. A variable the file
+/// no longer lists is kept as one added by hand, so no value is ever lost.
+pub fn sync(spec: &mut BotSpec) -> Result<(), ManifestError> {
+    let Some((_, m)) = find(&spec.exe)? else { return Ok(()) };
+    let mut old = std::mem::take(&mut spec.env);
+    for mut var in m.env.into_iter().map(ManifestEnv::into_var) {
+        match old.iter().position(|o| o.name == var.name) {
+            Some(i) => {
+                let was = old.remove(i);
+                if was.declared || !was.value.is_empty() {
+                    var.value = was.value;
+                }
+                var.is_new = was.is_new;
+            }
+            None => var.is_new = true,
+        }
+        spec.env.push(var);
+    }
+    spec.env.extend(old.into_iter().map(|v| EnvVar { declared: false, ..v }));
+    Ok(())
+}
+
+/// Point an existing bot at another exe, keeping the values it has.
+pub fn change_exe(spec: &mut BotSpec, exe: &Path) -> Result<(), ManifestError> {
+    let fresh = draft(exe)?;
+    spec.exe = fresh.exe;
+    spec.cwd = fresh.cwd;
+    sync(spec)
 }
 
 #[cfg(test)]
@@ -94,22 +175,18 @@ mod tests {
     use super::*;
     use std::fs;
 
-    fn folder_with(toml_text: &str, exe_name: Option<&str>) -> tempfile::TempDir {
+    fn folder_with(toml_text: &str) -> (tempfile::TempDir, PathBuf) {
         let dir = tempfile::tempdir().unwrap();
         fs::write(dir.path().join(MANIFEST_FILE_NAME), toml_text).unwrap();
-        if let Some(exe) = exe_name {
-            fs::write(dir.path().join(exe), b"").unwrap();
-        }
-        dir
+        let exe = dir.path().join("bot.exe");
+        fs::write(&exe, b"").unwrap();
+        (dir, exe)
     }
 
-    #[test]
-    fn full_manifest_imports_with_secret_value_blank() {
-        let dir = folder_with(
-            r#"
-name = "Xense Bot"
+    const FULL: &str = r#"
+name = "Voice"
 description = "demo"
-exe = "xense-bot.exe"
+exe = "bot.exe"
 args = ["--a", "b"]
 cwd = "work"
 autostart = false
@@ -117,63 +194,114 @@ autostart = false
 [[env]]
 name = "DISCORD_TOKEN"
 secret = true
-description = "token"
 value = "should-be-ignored"
+
+[[env]]
+name = "CHANNEL"
+label = "觸發頻道"
+type = "id"
+group = "頻道"
+
+[[env]]
+name = "LIMIT"
+type = "number"
+default = 5
+max = 99
+unit = "人"
+
+[[env]]
+name = "LOCKED"
+type = "toggle"
 
 [[env]]
 name = "MODE"
 value = "prod"
-"#,
-            Some("xense-bot.exe"),
-        );
-        let spec = import(dir.path()).unwrap();
-        assert_eq!(spec.name, "Xense Bot");
-        assert_eq!(spec.exe, dir.path().join("xense-bot.exe"));
+"#;
+
+    #[test]
+    fn full_manifest_fills_a_new_bot() {
+        let (dir, exe) = folder_with(FULL);
+        let spec = draft(&exe).unwrap();
+        assert_eq!(spec.name, "Voice");
         assert_eq!(spec.args, vec!["--a", "b"]);
         assert_eq!(spec.cwd, Some(dir.path().join("work")));
-        assert!(!spec.autostart);
-        assert_eq!(spec.env.len(), 2);
-        assert_eq!(spec.env[0].name, "DISCORD_TOKEN");
-        assert!(spec.env[0].secret);
-        assert_eq!(spec.env[0].value, "", "secret values are never taken from the manifest");
-        assert_eq!(spec.env[0].description.as_deref(), Some("token"));
-        assert_eq!(spec.env[1].value, "prod");
-        assert!(!spec.env[1].secret);
-        assert!(!spec.id.is_empty());
+        assert!(!spec.autostart && !spec.id.is_empty());
+        let [token, channel, limit, locked, mode] = &spec.env[..] else { panic!("{:?}", spec.env) };
+        assert!(token.secret && token.required && token.kind == EnvKind::Secret);
+        assert_eq!(token.value, "", "secret values are never taken from the manifest");
+        assert_eq!((channel.title(), channel.kind, channel.required), ("觸發頻道", EnvKind::Id, true));
+        assert_eq!((limit.value.as_str(), limit.required, limit.max), ("5", false, Some(99)));
+        assert_eq!(locked.value, "false");
+        assert_eq!(mode.value, "prod", "`value` is the older name of `default`");
+        assert_eq!(spec.problem_text().as_deref(), Some("還沒填 DISCORD_TOKEN、觸發頻道"));
     }
 
     #[test]
-    fn minimal_manifest_uses_defaults() {
-        let dir = folder_with("name = \"m\"\nexe = \"m.exe\"\n", Some("m.exe"));
-        let spec = import(dir.path()).unwrap();
-        assert!(spec.autostart);
-        assert!(spec.args.is_empty());
-        assert!(spec.env.is_empty());
-        assert_eq!(spec.cwd, Some(dir.path().to_path_buf()), "cwd defaults to the folder");
-    }
-
-    #[test]
-    fn absolute_exe_path_is_kept() {
-        let exe_dir = tempfile::tempdir().unwrap();
-        let exe = exe_dir.path().join("abs.exe");
+    fn exe_without_a_manifest_of_its_own_gets_a_bare_draft() {
+        let dir = tempfile::tempdir().unwrap();
+        let exe = dir.path().join("my-bot.exe");
         fs::write(&exe, b"").unwrap();
-        let text = format!("name = \"m\"\nexe = '{}'\n", exe.display());
-        let dir = folder_with(&text, None);
-        assert_eq!(import(dir.path()).unwrap().exe, exe);
+        let spec = draft(&exe).unwrap();
+        assert_eq!((spec.name.as_str(), spec.env.len(), spec.cwd), ("my-bot", 0, None));
+
+        let (dir, _) = folder_with(FULL);
+        let other = dir.path().join("other.exe");
+        fs::write(&other, b"").unwrap();
+        assert_eq!(draft(&other).unwrap().name, "other", "the manifest is about another exe");
     }
 
     #[test]
-    fn errors_are_specific() {
-        let empty = tempfile::tempdir().unwrap();
-        assert!(matches!(import(empty.path()), Err(ImportError::Missing(_))));
+    fn manifest_above_the_exe_is_found() {
+        let dir = tempfile::tempdir().unwrap();
+        fs::create_dir_all(dir.path().join("target/release")).unwrap();
+        let exe = dir.path().join("target/release/x.exe");
+        fs::write(&exe, b"").unwrap();
+        fs::write(dir.path().join(MANIFEST_FILE_NAME), "name = \"x bot\"\nexe = \"target/release/x.exe\"\n").unwrap();
+        let spec = draft(&exe).unwrap();
+        assert_eq!((spec.name.as_str(), spec.cwd.as_deref()), ("x bot", Some(dir.path())));
+    }
 
-        let bad = folder_with("name = \"x\"\n", Some("x.exe"));
-        assert!(matches!(import(bad.path()), Err(ImportError::Parse(_))), "exe is required");
+    #[test]
+    fn broken_manifest_is_reported() {
+        let (_dir, exe) = folder_with("name = \"x\"\n");
+        assert!(matches!(draft(&exe), Err(ManifestError::Parse(_))), "exe is required");
+        let (_dir, exe) = folder_with("name = \"x\"\nexe = \"bot.exe\"\n[[env]]\nname = \"A\"\ntype = \"nubmer\"\n");
+        assert!(matches!(draft(&exe), Err(ManifestError::Parse(_))), "a misspelt type must not pass silently");
+    }
 
-        let blank = folder_with("name = \"  \"\nexe = \"x.exe\"\n", Some("x.exe"));
-        assert!(matches!(import(blank.path()), Err(ImportError::EmptyName)));
+    #[test]
+    fn sync_keeps_values_marks_new_ones_and_loses_nothing() {
+        let (_dir, exe) = folder_with(FULL);
+        let var = |n: &str, v: &str| EnvVar { name: n.into(), value: v.into(), secret: true, ..Default::default() };
+        let mut spec = BotSpec {
+            exe,
+            env: vec![var("CHANNEL", "1071376637800763412"), var("GONE", "keep"), var("DISCORD_TOKEN", "t0k")],
+            ..Default::default()
+        };
+        sync(&mut spec).unwrap();
+        let names: Vec<_> = spec.env.iter().map(|v| v.name.as_str()).collect();
+        assert_eq!(names, ["DISCORD_TOKEN", "CHANNEL", "LIMIT", "LOCKED", "MODE", "GONE"]);
+        assert_eq!(spec.env[0].value, "t0k");
+        assert!(!spec.env[1].secret && spec.env[1].value == "1071376637800763412");
+        assert_eq!(spec.env.iter().filter(|v| v.is_new).count(), 3);
+        assert_eq!((spec.env[2].value.as_str(), spec.env[5].value.as_str()), ("5", "keep"));
 
-        let missing_exe = folder_with("name = \"x\"\nexe = \"nope.exe\"\n", None);
-        assert!(matches!(import(missing_exe.path()), Err(ImportError::ExeNotFound(_))));
+        // A default the user cleared stays cleared; a second pass changes nothing.
+        spec.env[2].value.clear();
+        let before = spec.clone();
+        sync(&mut spec).unwrap();
+        assert_eq!(spec, before);
+    }
+
+    #[test]
+    fn change_exe_keeps_the_values() {
+        let (dir, exe) = folder_with(FULL);
+        let mut spec = draft(&exe).unwrap();
+        spec.env[0].value = "t0k".into();
+        let (dir2, exe2) = folder_with(FULL);
+        change_exe(&mut spec, &exe2).unwrap();
+        assert_eq!((spec.exe.as_path(), spec.env[0].value.as_str()), (exe2.as_path(), "t0k"));
+        assert_eq!(spec.cwd, Some(dir2.path().join("work")));
+        drop(dir);
     }
 }

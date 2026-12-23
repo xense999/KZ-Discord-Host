@@ -2,41 +2,47 @@ import { defineStore } from "pinia";
 import { computed, ref } from "vue";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
-import type { BotSpec, LogEvent, LogLine, StateEvent } from "../types";
+import type { BotSpec, EnvVar, LogEvent, LogLine, Span, StateEvent } from "../types";
+import { groupOf, isLive } from "../status";
 
 export const LOG_RING = 500;
 
-/** What the content area shows besides the bot list (settings is toggled by the gear). */
-export type Page = { kind: "home" } | { kind: "edit"; title: string; draft: BotSpec };
+/** `seq` is a stable key: the ring drops lines from the front. */
+export interface Line extends LogLine {
+  seq: number;
+}
+
+export interface AppPrefs {
+  autostart: boolean;
+  notifyFailing: boolean;
+}
 
 export const useBotsStore = defineStore("bots", () => {
   const bots = ref<BotSpec[]>([]);
   const statuses = ref<Record<string, StateEvent>>({});
-  const logs = ref<Record<string, LogLine[]>>({});
+  const logs = ref<Record<string, Line[]>>({});
   const selectedId = ref<string | null>(null);
+  /** What the main window shows: the selected bot, or the log of all of them. */
+  const page = ref<"bot" | "logs">("bot");
+  const onlyErrors = ref(false);
   const startupNotice = ref<string | null>(null);
   const error = ref<string | null>(null);
   /** A neutral message, shown in the same place as `error`. */
   const notice = ref<string | null>(null);
-  const hostAutostart = ref(false);
-  const configPath = ref("");
-  const page = ref<Page>({ kind: "home" });
-  /** The open form has changes that are not saved. EditPage keeps it up to date. */
-  const editDirty = ref(false);
 
   const selected = computed(() => bots.value.find((b) => b.id === selectedId.value) ?? null);
-  /** The right-hand pane is open: a bot is selected or the add/edit form is showing. */
-  const expanded = computed(() => page.value.kind === "edit" || selected.value !== null);
 
+  let seq = 0;
   let pending: LogEvent[] = [];
   let flushScheduled = false;
+  const keyed = ({ ts, stream, line }: LogLine): Line => ({ ts, stream, line, seq: seq++ });
   function flushLogs() {
     flushScheduled = false;
     const batch = pending;
     pending = [];
     for (const ev of batch) {
       const list = logs.value[ev.id] ?? (logs.value[ev.id] = []);
-      list.push({ ts: ev.ts, stream: ev.stream, line: ev.line });
+      list.push(keyed(ev));
       if (list.length > LOG_RING) list.splice(0, list.length - LOG_RING);
     }
   }
@@ -62,126 +68,135 @@ export const useBotsStore = defineStore("bots", () => {
   }
 
   async function refresh() {
-    bots.value = await invoke<BotSpec[]>("list_bots");
-    const list = await invoke<StateEvent[]>("list_status");
-    statuses.value = Object.fromEntries(list.map((s) => [s.id, s]));
-  }
-
-  // Subscribe first, then snapshot: nothing emitted in between is lost.
-  async function init() {
-    await listen<StateEvent>("bot-state", (e) => {
-      statuses.value[e.payload.id] = e.payload;
-    });
-    await listen<LogEvent>("bot-log", (e) => queueLog(e.payload));
-    await run(async () => {
-      await refresh();
-      startupNotice.value = await invoke<string | null>("startup_notice");
-    });
-  }
-
-  /** Settings window only: it shows no bots or logs, so it does not subscribe to them. */
-  async function loadSettings() {
-    await run(async () => {
-      configPath.value = await invoke<string>("config_path");
-      hostAutostart.value = await invoke<boolean>("get_host_autostart");
-    });
+    const list = await invoke<BotSpec[]>("list_bots");
+    const states = await invoke<StateEvent[]>("list_status");
+    bots.value = list;
+    statuses.value = Object.fromEntries(states.map((s) => [s.id, s]));
   }
 
   // Bots whose ring buffer has been pulled once; later lines arrive by event.
   const tailLoaded = new Set<string>();
-  async function select(id: string | null) {
+  async function loadTail(id: string) {
+    if (tailLoaded.has(id)) return;
+    tailLoaded.add(id);
+    const tail = await invoke<LogLine[]>("get_log_tail", { id });
+    // Whatever arrived until now is in the tail already.
+    pending = pending.filter((ev) => ev.id !== id);
+    logs.value[id] = tail.map(keyed);
+  }
+
+  /** After a bot was added, edited or removed in any window. */
+  async function reload() {
+    const known = new Set(bots.value.map((b) => b.id));
+    await refresh();
+    const ids = new Set(bots.value.map((b) => b.id));
+    for (const id of known) {
+      if (ids.has(id)) continue;
+      delete logs.value[id];
+      tailLoaded.delete(id);
+    }
+    const added = bots.value.find((b) => !known.has(b.id));
+    if (added) select(added.id);
+    else if (!selected.value) selectFirst();
+    await Promise.all(bots.value.map((b) => loadTail(b.id)));
+  }
+
+  function select(id: string) {
     selectedId.value = id;
-    if (id && !tailLoaded.has(id)) {
-      const tail = await run(() => invoke<LogLine[]>("get_log_tail", { id }));
-      if (tail) {
-        tailLoaded.add(id);
-        logs.value[id] = tail;
-      }
+    page.value = "bot";
+  }
+
+  function selectFirst() {
+    const trouble = bots.value.find((b) => groupOf(statuses.value[b.id], Date.now()) === "trouble");
+    selectedId.value = (trouble ?? bots.value[0])?.id ?? null;
+  }
+
+  const listenStates = () =>
+    listen<StateEvent>("bot-state", (e) => {
+      statuses.value[e.payload.id] = e.payload;
+    });
+
+  /** Main window. Subscribe first, then snapshot: nothing emitted in between is lost. */
+  async function init() {
+    await listenStates();
+    await listen<LogEvent>("bot-log", (e) => queueLog(e.payload));
+    await listen("bots-changed", () => void run(reload));
+    await run(async () => {
+      await refresh();
+      selectFirst();
+      startupNotice.value = await invoke<string | null>("startup_notice");
+      await Promise.all(bots.value.map((b) => loadTail(b.id)));
+    });
+  }
+
+  /** Bot settings window: needs the states, not the logs. */
+  async function initBotWindow() {
+    await listenStates();
+    await run(refresh);
+  }
+
+  /** Take over a changed bot.toml. A broken one must not get in the way: the saved settings still work. */
+  async function sync(id: string): Promise<string | null> {
+    try {
+      await invoke("sync_bot", { id });
+      return null;
+    } catch (e) {
+      return String(e);
+    } finally {
+      await run(refresh);
     }
   }
 
-  const start = (id: string) => run(() => invoke("start_bot", { id }));
+  /** Start or restart, unless a setting is missing: then show the settings instead of stopping a bot that cannot come back. */
+  async function launch(command: "start_bot" | "restart_bot", id: string) {
+    await sync(id);
+    if (statuses.value[id]?.problems) return openBotWindow(id);
+    await run(() => invoke(command, { id }));
+  }
+  const start = (id: string) => launch("start_bot", id);
+  const restart = (id: string) => launch("restart_bot", id);
   const stop = (id: string) => run(() => invoke("stop_bot", { id }));
-  const restart = (id: string) => run(() => invoke("restart_bot", { id }));
+  const toggle = (id: string) => (isLive(statuses.value[id]) ? stop(id) : start(id));
 
   async function upsert(spec: BotSpec): Promise<BotSpec | undefined> {
     const saved = await run(() => invoke<BotSpec>("upsert_bot", { spec }));
     if (saved) await run(refresh);
     return saved;
   }
-
-  async function remove(id: string) {
-    await run(() => invoke("remove_bot", { id }));
-    delete logs.value[id];
-    tailLoaded.delete(id);
-    if (selectedId.value === id) selectedId.value = null;
-    await run(refresh);
+  async function remove(id: string): Promise<boolean> {
+    const done = await run(() => invoke("remove_bot", { id }).then(() => true));
+    if (done) await run(refresh);
+    return !!done;
   }
 
-  const importFolder = (dir: string) => run(() => invoke<BotSpec>("import_bot_folder", { dir }));
-
-  async function setAutostart(bot: BotSpec, on: boolean) {
-    await upsert({ ...bot, autostart: on });
-  }
-
-  async function setHostAutostart(on: boolean) {
-    await run(() => invoke("set_host_autostart", { enabled: on }));
-    hostAutostart.value = (await run(() => invoke<boolean>("get_host_autostart"))) ?? hostAutostart.value;
-  }
+  const draftBot = (exe: string) => run(() => invoke<BotSpec>("draft_bot", { exe }));
+  const changeExe = (spec: BotSpec, exe: string) => run(() => invoke<BotSpec>("change_exe", { spec, exe }));
+  const checkEnv = (env: EnvVar[]) => invoke<(string | null)[]>("check_env", { env });
+  const history = (id: string) => invoke<Span[]>("get_history", { id });
 
   const openLogsDir = () => run(() => invoke("open_logs_dir"));
   const openLogFile = (id: string) => run(() => invoke("open_log_file", { id }));
   const openSettings = () => run(() => invoke("open_settings"));
+  /** null = the form for a new bot. */
+  const openBotWindow = (id: string | null) => run(() => invoke("open_bot_window", { id }));
 
-  // Discarding a changed form needs a second try while the notice is still showing.
-  const DISCARD_NOTICE = "修改還沒儲存，再按一次就放棄";
-  function mayLeaveEdit(): boolean {
-    if (page.value.kind !== "edit" || !editDirty.value || notice.value === DISCARD_NOTICE) return true;
-    error.value = null;
-    notice.value = DISCARD_NOTICE;
-    return false;
-  }
-
-  function edit(title: string, draft: BotSpec) {
-    editDirty.value = false;
-    page.value = { kind: "edit", title, draft };
-  }
-  function home() {
-    editDirty.value = false;
-    if (notice.value === DISCARD_NOTICE) notice.value = null;
-    page.value = { kind: "home" };
-  }
+  const loadPrefs = () =>
+    run(async (): Promise<AppPrefs & { configPath: string }> => ({
+      autostart: await invoke<boolean>("get_host_autostart"),
+      notifyFailing: await invoke<boolean>("get_notify_failing"),
+      configPath: await invoke<string>("config_path"),
+    }));
+  const savePrefs = (was: AppPrefs, now: AppPrefs) =>
+    run(async () => {
+      if (was.autostart !== now.autostart) await invoke("set_host_autostart", { enabled: now.autostart });
+      if (was.notifyFailing !== now.notifyFailing) await invoke("set_notify_failing", { enabled: now.notifyFailing });
+      return true;
+    });
 
   return {
-    bots,
-    statuses,
-    logs,
-    selectedId,
-    selected,
-    expanded,
-    startupNotice,
-    error,
-    notice,
-    hostAutostart,
-    configPath,
-    page,
-    editDirty,
-    init,
-    loadSettings,
-    select,
-    start,
-    stop,
-    restart,
-    upsert,
-    remove,
-    importFolder,
-    setAutostart,
-    setHostAutostart,
-    openLogsDir,
-    openLogFile,
-    openSettings,
-    mayLeaveEdit,
-    edit,
-    home,
+    bots, statuses, logs, selectedId, selected, page, onlyErrors, startupNotice, error, notice,
+    init, initBotWindow, sync, select, start, stop, restart, toggle, upsert, remove,
+    draftBot, changeExe, checkEnv, history,
+    openLogsDir, openLogFile, openSettings, openBotWindow, loadPrefs, savePrefs,
   };
 });

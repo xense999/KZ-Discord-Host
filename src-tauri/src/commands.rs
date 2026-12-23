@@ -3,13 +3,14 @@
 
 use std::path::{Path, PathBuf};
 
-use tauri::{AppHandle, State};
+use tauri::{AppHandle, Emitter, State};
 
 use crate::app_state::AppState;
-use crate::config::{self, BotSpec};
+use crate::config::{self, BotSpec, EnvVar};
+use crate::history::Span;
 use crate::logs::LogLine;
-use crate::supervisor::StateEvent;
-use crate::{autostart, bot_toml};
+use crate::supervisor::{now_ms, StateEvent};
+use crate::{autostart, bot_toml, EVENT_BOTS_CHANGED};
 
 #[tauri::command]
 pub fn list_bots(state: State<'_, AppState>) -> Vec<BotSpec> {
@@ -27,20 +28,55 @@ pub fn startup_notice(state: State<'_, AppState>) -> Option<String> {
 }
 
 #[tauri::command]
-pub async fn upsert_bot(state: State<'_, AppState>, mut spec: BotSpec) -> Result<BotSpec, String> {
+pub async fn upsert_bot(app: AppHandle, state: State<'_, AppState>, mut spec: BotSpec) -> Result<BotSpec, String> {
     spec.normalize()?;
     state.upsert(spec.clone()).await?;
+    bots_changed(&app);
     Ok(spec)
 }
 
 #[tauri::command]
-pub async fn remove_bot(state: State<'_, AppState>, id: String) -> Result<(), String> {
-    state.remove(&id).await
+pub async fn remove_bot(app: AppHandle, state: State<'_, AppState>, id: String) -> Result<(), String> {
+    state.remove(&id).await?;
+    bots_changed(&app);
+    Ok(())
+}
+
+/// Every window keeps its own copy of the list; this tells them to read it again.
+fn bots_changed(app: &AppHandle) {
+    let _ = app.emit(EVENT_BOTS_CHANGED, ());
+}
+
+/// A new bot for this exe, not saved yet.
+#[tauri::command]
+pub fn draft_bot(exe: PathBuf) -> Result<BotSpec, String> {
+    bot_toml::draft(&exe).map_err(|e| e.to_string())
 }
 
 #[tauri::command]
-pub fn import_bot_folder(dir: String) -> Result<BotSpec, String> {
-    bot_toml::import(&PathBuf::from(dir)).map_err(|e| e.to_string())
+pub fn change_exe(mut spec: BotSpec, exe: PathBuf) -> Result<BotSpec, String> {
+    bot_toml::change_exe(&mut spec, &exe).map_err(|e| e.to_string())?;
+    Ok(spec)
+}
+
+/// Take over what an updated bot.toml says. Called before the settings are shown and before a start.
+#[tauri::command]
+pub async fn sync_bot(app: AppHandle, state: State<'_, AppState>, id: String) -> Result<(), String> {
+    if state.sync(&id).await? {
+        bots_changed(&app);
+    }
+    Ok(())
+}
+
+/// One entry per variable: why it cannot be used, or null.
+#[tauri::command]
+pub fn check_env(env: Vec<EnvVar>) -> Vec<Option<String>> {
+    env.iter().map(EnvVar::problem).collect()
+}
+
+#[tauri::command]
+pub fn get_history(state: State<'_, AppState>, id: String) -> Vec<Span> {
+    state.history.spans(&id, now_ms())
 }
 
 #[tauri::command]
@@ -74,6 +110,16 @@ pub fn set_host_autostart(app: AppHandle, enabled: bool) -> Result<(), String> {
 }
 
 #[tauri::command]
+pub fn get_notify_failing(state: State<'_, AppState>) -> bool {
+    state.notify_failing.load(std::sync::atomic::Ordering::Relaxed)
+}
+
+#[tauri::command]
+pub async fn set_notify_failing(state: State<'_, AppState>, enabled: bool) -> Result<(), String> {
+    state.set_notify_failing(enabled).await
+}
+
+#[tauri::command]
 pub fn open_logs_dir(app: AppHandle) -> Result<(), String> {
     open_path(&app, &config::ensure_logs_dir().map_err(|e| e.to_string())?)
 }
@@ -96,6 +142,12 @@ fn open_path(app: &AppHandle, path: &Path) -> Result<(), String> {
 #[tauri::command]
 pub fn open_settings(app: AppHandle) {
     crate::tray::show_settings(&app);
+}
+
+/// `id` is null for "add a bot".
+#[tauri::command]
+pub fn open_bot_window(app: AppHandle, id: Option<String>) {
+    crate::tray::show_bot(&app, id);
 }
 
 #[tauri::command]

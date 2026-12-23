@@ -3,11 +3,13 @@ pub mod autostart;
 pub mod bot_toml;
 pub mod commands;
 pub mod config;
+pub mod history;
 pub mod logs;
 pub mod process;
 pub mod supervisor;
 pub mod tray;
 
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 
 use tauri::{AppHandle, Emitter, Manager, RunEvent, WindowEvent};
@@ -15,23 +17,36 @@ use tauri::{AppHandle, Emitter, Manager, RunEvent, WindowEvent};
 use tauri_plugin_notification::NotificationExt;
 
 use app_state::AppState;
-use supervisor::{EventSink, LogEvent, StateEvent, Supervisor};
+use history::History;
+use supervisor::{now_ms, EventSink, LogEvent, StateEvent, Supervisor};
 
 pub const EVENT_BOT_STATE: &str = "bot-state";
 pub const EVENT_BOT_LOG: &str = "bot-log";
+/// A bot was added, edited or removed.
+pub const EVENT_BOTS_CHANGED: &str = "bots-changed";
+/// The user closed a settings window; it asks about unsaved changes, then hides itself.
+pub const EVENT_ASK_CLOSE: &str = "ask-close";
 
-struct TauriSink(AppHandle);
+struct TauriSink {
+    app: AppHandle,
+    history: Arc<History>,
+    notify_failing: Arc<AtomicBool>,
+}
 
 impl EventSink for TauriSink {
     fn on_state(&self, event: StateEvent) {
-        let _ = self.0.emit(EVENT_BOT_STATE, event);
+        self.history.record(&event.id, &event.state, now_ms());
+        let _ = self.app.emit(EVENT_BOT_STATE, event);
     }
     fn on_log(&self, event: LogEvent) {
-        let _ = self.0.emit(EVENT_BOT_LOG, event);
+        let _ = self.app.emit(EVENT_BOT_LOG, event);
     }
     fn on_failing(&self, name: &str, reason: &str) {
+        if !self.notify_failing.load(Ordering::Relaxed) {
+            return;
+        }
         let _ = self
-            .0
+            .app
             .notification()
             .builder()
             .title(format!("「{name}」一直開不起來"))
@@ -59,13 +74,37 @@ pub fn run() {
             if !cfg!(debug_assertions) {
                 autostart::migrate_legacy(app.handle());
             }
-            let (cfg, notice) = config::load_or_back_up(&config::config_path());
-            let sink = Arc::new(TauriSink(app.handle().clone()));
+            let (mut cfg, notice) = config::load_or_back_up(&config::config_path());
+            // An updated bot may have come with new settings. A broken bot.toml
+            // must not keep the bot from starting with what it already has.
+            for bot in &mut cfg.bots {
+                let _ = bot_toml::sync(bot);
+            }
+            let history = Arc::new(History::load(config::history_path()));
+            let notify_failing = Arc::new(AtomicBool::new(cfg.notify_failing));
+            let sink = Arc::new(TauriSink {
+                app: app.handle().clone(),
+                history: history.clone(),
+                notify_failing: notify_failing.clone(),
+            });
             let supervisor = Supervisor::new(sink, config::logs_dir(), &cfg.bots);
             for bot in cfg.bots.iter().filter(|b| b.autostart) {
                 let _ = supervisor.start(&bot.id);
             }
-            app.manage(AppState { supervisor, startup_notice: notice, edit_lock: Default::default() });
+            let ticking = history.clone();
+            tauri::async_runtime::spawn(async move {
+                loop {
+                    tokio::time::sleep(history::SAVE_EVERY).await;
+                    ticking.tick(now_ms());
+                }
+            });
+            app.manage(AppState {
+                supervisor,
+                history,
+                notify_failing,
+                startup_notice: notice,
+                edit_lock: Default::default(),
+            });
             tray::setup(app.handle())?;
             if !autostart::launched_minimized() {
                 tray::show_main(app.handle());
@@ -73,12 +112,16 @@ pub fn run() {
             Ok(())
         })
         .on_window_event(|window, event| {
-            // Windows are never destroyed: X hides the main one to the tray (bots
-            // keep running until 結束 in the tray menu) and the settings one is
-            // reused the next time it is opened.
+            // Windows are never destroyed: closing the main one hides it to the
+            // tray (bots keep running until 結束 in the tray menu), the others
+            // are reused and may first have to ask about unsaved changes.
             if let WindowEvent::CloseRequested { api, .. } = event {
                 api.prevent_close();
-                let _ = window.hide();
+                if window.label() == tray::MAIN_WINDOW {
+                    let _ = window.hide();
+                } else {
+                    let _ = window.emit_to(window.label(), EVENT_ASK_CLOSE, ());
+                }
             }
         })
         .invoke_handler(tauri::generate_handler![
@@ -87,16 +130,23 @@ pub fn run() {
             commands::startup_notice,
             commands::upsert_bot,
             commands::remove_bot,
-            commands::import_bot_folder,
+            commands::draft_bot,
+            commands::change_exe,
+            commands::sync_bot,
+            commands::check_env,
+            commands::get_history,
             commands::start_bot,
             commands::stop_bot,
             commands::restart_bot,
             commands::get_log_tail,
             commands::get_host_autostart,
             commands::set_host_autostart,
+            commands::get_notify_failing,
+            commands::set_notify_failing,
             commands::open_logs_dir,
             commands::open_log_file,
             commands::open_settings,
+            commands::open_bot_window,
             commands::config_path,
         ])
         .build(tauri::generate_context!())
