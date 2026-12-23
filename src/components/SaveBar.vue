@@ -13,7 +13,7 @@ const emit = defineEmits<{ save: []; undo: []; discard: []; stay: [] }>();
   <div v-else class="bar">
     <slot></slot>
     <span class="note grow ell">{{ note }}</span>
-    <button v-if="canUndo !== false" class="btn" :disabled="!dirty" @click="emit('undo')">還原</button>
+    <button v-if="canUndo" class="btn" :disabled="!dirty" @click="emit('undo')">還原</button>
     <button class="btn primary save" :disabled="!dirty" @click="emit('save')">{{ saveText ?? "儲存" }}</button>
   </div>
 </template>

@@ -7,12 +7,10 @@ use tauri::async_runtime::Mutex;
 
 use crate::bot_toml;
 use crate::config::{self, BotSpec, Config};
-use crate::history::History;
 use crate::supervisor::Supervisor;
 
 pub struct AppState {
     pub supervisor: Supervisor,
-    pub history: Arc<History>,
     /// Shared with the event sink, which reads it before notifying.
     pub notify_failing: Arc<AtomicBool>,
     /// Set when the config file could not be read at startup; the UI shows it
@@ -37,7 +35,6 @@ impl AppState {
         bots.retain(|b| b.id != id);
         self.save(bots, self.notify_failing.load(Ordering::Relaxed))?;
         self.supervisor.remove(id).await?;
-        self.history.forget(id);
         Ok(())
     }
 

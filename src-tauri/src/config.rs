@@ -270,10 +270,6 @@ pub fn config_path() -> PathBuf {
     app_dir().join(CONFIG_FILE_NAME)
 }
 
-pub fn history_path() -> PathBuf {
-    app_dir().join("history.json")
-}
-
 pub fn logs_dir() -> PathBuf {
     app_dir().join("logs")
 }

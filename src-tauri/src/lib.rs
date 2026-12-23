@@ -3,7 +3,6 @@ pub mod autostart;
 pub mod bot_toml;
 pub mod commands;
 pub mod config;
-pub mod history;
 pub mod logs;
 pub mod process;
 pub mod supervisor;
@@ -17,8 +16,7 @@ use tauri::{AppHandle, Emitter, Manager, RunEvent, WindowEvent};
 use tauri_plugin_notification::NotificationExt;
 
 use app_state::AppState;
-use history::History;
-use supervisor::{now_ms, EventSink, LogEvent, StateEvent, Supervisor};
+use supervisor::{EventSink, LogEvent, StateEvent, Supervisor};
 
 pub const EVENT_BOT_STATE: &str = "bot-state";
 pub const EVENT_BOT_LOG: &str = "bot-log";
@@ -29,13 +27,11 @@ pub const EVENT_ASK_CLOSE: &str = "ask-close";
 
 struct TauriSink {
     app: AppHandle,
-    history: Arc<History>,
     notify_failing: Arc<AtomicBool>,
 }
 
 impl EventSink for TauriSink {
     fn on_state(&self, event: StateEvent) {
-        self.history.record(&event.id, &event.state, now_ms());
         let _ = self.app.emit(EVENT_BOT_STATE, event);
     }
     fn on_log(&self, event: LogEvent) {
@@ -80,27 +76,17 @@ pub fn run() {
             for bot in &mut cfg.bots {
                 let _ = bot_toml::sync(bot);
             }
-            let history = Arc::new(History::load(config::history_path()));
             let notify_failing = Arc::new(AtomicBool::new(cfg.notify_failing));
             let sink = Arc::new(TauriSink {
                 app: app.handle().clone(),
-                history: history.clone(),
                 notify_failing: notify_failing.clone(),
             });
             let supervisor = Supervisor::new(sink, config::logs_dir(), &cfg.bots);
             for bot in cfg.bots.iter().filter(|b| b.autostart) {
                 let _ = supervisor.start(&bot.id);
             }
-            let ticking = history.clone();
-            tauri::async_runtime::spawn(async move {
-                loop {
-                    tokio::time::sleep(history::SAVE_EVERY).await;
-                    ticking.tick(now_ms());
-                }
-            });
             app.manage(AppState {
                 supervisor,
-                history,
                 notify_failing,
                 startup_notice: notice,
                 edit_lock: Default::default(),
@@ -130,11 +116,11 @@ pub fn run() {
             commands::startup_notice,
             commands::upsert_bot,
             commands::remove_bot,
+            commands::import_folder,
             commands::draft_bot,
             commands::change_exe,
             commands::sync_bot,
             commands::check_env,
-            commands::get_history,
             commands::start_bot,
             commands::stop_bot,
             commands::restart_bot,

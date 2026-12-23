@@ -7,9 +7,9 @@ use tauri::{AppHandle, Emitter, State};
 
 use crate::app_state::AppState;
 use crate::config::{self, BotSpec, EnvVar};
-use crate::history::Span;
 use crate::logs::LogLine;
-use crate::supervisor::{now_ms, StateEvent};
+use crate::supervisor::StateEvent;
+use crate::tray::BotTarget;
 use crate::{autostart, bot_toml, EVENT_BOTS_CHANGED};
 
 #[tauri::command]
@@ -47,6 +47,12 @@ fn bots_changed(app: &AppHandle) {
     let _ = app.emit(EVENT_BOTS_CHANGED, ());
 }
 
+/// The exe that the bot.toml in this folder names.
+#[tauri::command]
+pub fn import_folder(dir: PathBuf) -> Result<PathBuf, String> {
+    bot_toml::exe_in(&dir).map_err(|e| e.to_string())
+}
+
 /// A new bot for this exe, not saved yet.
 #[tauri::command]
 pub fn draft_bot(exe: PathBuf) -> Result<BotSpec, String> {
@@ -72,11 +78,6 @@ pub async fn sync_bot(app: AppHandle, state: State<'_, AppState>, id: String) ->
 #[tauri::command]
 pub fn check_env(env: Vec<EnvVar>) -> Vec<Option<String>> {
     env.iter().map(EnvVar::problem).collect()
-}
-
-#[tauri::command]
-pub fn get_history(state: State<'_, AppState>, id: String) -> Vec<Span> {
-    state.history.spans(&id, now_ms())
 }
 
 #[tauri::command]
@@ -144,10 +145,9 @@ pub fn open_settings(app: AppHandle) {
     crate::tray::show_settings(&app);
 }
 
-/// `id` is null for "add a bot".
 #[tauri::command]
-pub fn open_bot_window(app: AppHandle, id: Option<String>) {
-    crate::tray::show_bot(&app, id);
+pub fn open_bot_window(app: AppHandle, target: BotTarget) {
+    crate::tray::show_bot(&app, target);
 }
 
 #[tauri::command]

@@ -61,10 +61,3 @@ export interface LogLine {
 export interface LogEvent extends LogLine {
   id: string;
 }
-
-/** A stretch of the last 24 hours: running, or (`up` false) waiting to restart. */
-export interface Span {
-  from: number;
-  to: number;
-  up: boolean;
-}

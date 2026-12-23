@@ -2,7 +2,7 @@
 import { onMounted, onUnmounted } from "vue";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 
-/** `child`: a settings window. It has no minimise button and decides itself what closing means. */
+/** The slot sits before the title. `child`: a settings window. It has no minimise button and decides itself what closing means. */
 const props = defineProps<{ title: string; child?: boolean }>();
 const emit = defineEmits<{ close: [] }>();
 
@@ -53,6 +53,7 @@ onUnmounted(() => {
 
 <template>
   <div class="titlebar" @mousedown="onDown">
+    <slot></slot>
     <span class="brand ell">{{ title }}</span>
     <button v-if="!child" class="wbtn" data-tip="最小化" aria-label="最小化" @click="appWin.minimize()">
       <svg viewBox="0 0 10 10"><rect x="1.5" y="4.6" width="7" height="0.9" rx="0.45" fill="currentColor" /></svg>
@@ -67,13 +68,13 @@ onUnmounted(() => {
 .titlebar {
   position: relative;
   flex: none;
-  height: 46px;
+  height: 44px;
   display: flex;
   align-items: center;
   gap: 2px;
-  padding: 0 8px 0 18px;
+  padding: 0 6px 0 16px;
   background: var(--bar);
-  border-bottom: 1px solid var(--line-strong);
+  border-bottom: 1px solid var(--line);
 }
 .brand {
   flex: 1;
@@ -84,7 +85,7 @@ onUnmounted(() => {
 .wbtn {
   flex: none;
   width: 40px;
-  height: 30px;
+  height: 32px;
   display: grid;
   place-items: center;
   color: var(--text-dim);
@@ -92,11 +93,11 @@ onUnmounted(() => {
 }
 .wbtn:hover {
   color: var(--text-strong);
-  background: var(--btn-hover);
+  background: var(--hover);
 }
 .wbtn.close:hover {
-  color: var(--text-on-accent);
-  background: var(--bad);
+  color: var(--text-strong);
+  background: var(--bad-fill);
 }
 .wbtn svg {
   width: 11px;

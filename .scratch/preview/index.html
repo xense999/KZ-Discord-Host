@@ -4,11 +4,12 @@
 <style>html,body{background:#3a4250 !important} #app{width:var(--pw)!important;height:var(--ph)!important}</style>
 <script>
 // Fake Tauri backend: renders the real app with sample data.
-// Query: win, w, h, open=<bot id|new> (popup windows), empty, long, click=sel@i,...
+// Query: win, w, h, open=<bot id|new> (popup windows), empty, n=<bots>, long, pick=<exe>, bad, click=sel@i,...
 const q = new URLSearchParams(location.search);
 const size = (w, h) => { document.documentElement.style.setProperty("--pw", w + "px"); document.documentElement.style.setProperty("--ph", h + "px"); };
-size(q.get("w") || 1000, q.get("h") || 660);
-const now = Date.now(), DAY = 864e5;
+const [W0, H0] = { bot: [780, 500], settings: [520, 420] }[q.get("win")] ?? [420, 640];
+size(q.get("w") || W0, q.get("h") || H0);
+const now = Date.now();
 const env = (name, value, x = {}) => ({ name, value, secret: x.type === "secret", type: "text", required: true, declared: true, is_new: false, ...x });
 const TOKEN = (v) => env("DISCORD_TOKEN", v, { type: "secret", group: "連線", label: "Discord token", description: "在 Developer Portal 取得" });
 const voice = [TOKEN("sample-value"), env("TRIGGER_CHANNEL_ID", "1071376637800763412", { type: "id", group: "頻道", label: "觸發頻道", description: "進入後就開一個新頻道" }),
@@ -38,12 +39,12 @@ const L = (t, stream, line) => ({ ts: `${today}T${t}.000`, stream, line });
 const tails = { 1: [L("08:00:01", "system", "已啟動（pid 4312）"), L("08:00:02", "stdout", "✅ Bot Ready: Xense"), L("09:40:18", "stdout", "/filter 由 小夜 使用"), L("11:06:33", "stderr", "warning: gateway heartbeat was late by 1200 ms"), L("11:20:00", "stderr", "Interaction error: Unknown interaction"), L("13:55:41", "stdout", "/quick_report 送出成功")],
   2: [L("10:50:01", "system", "已啟動（pid 11）"), L("10:50:02", "stdout", "Bot Ready")],
   3: [L("14:01:00", "system", "已啟動（pid 9）"), L("14:01:01", "stderr", "Client error: Invalid token"), L("14:01:01", "system", "程序結束（exit code 1）"), L("14:01:01", "system", "24 秒後自動重開（第 4 次）")] };
-const spans = { 1: [{ from: now - DAY, to: now, up: true }], 2: [{ from: now - DAY, to: now - DAY / 4, up: true }, { from: now - DAY / 4, to: now - DAY / 4.3, up: false }, { from: now - DAY / 4.3, to: now, up: true }], 3: [{ from: now - DAY / 1.2, to: now - DAY / 9, up: true }, { from: now - DAY / 9, to: now, up: false }] };
+const draft = () => bot("new", "新的語音 bot", "C:\\bots\\new\\new-bot.exe", true, voice.map((v) => ({ ...v, value: v.default ?? "", is_new: false })));
 const check = (v) => (!v.value ? (v.required ? "還沒填" : null) : null);
 const label = q.get("win") || "main", cbs = [], heard = {};
 window.__calls = [];
-const own = { "plugin:event|listen": (a) => { heard[a.event] = cbs[a.handler]; }, get_log_tail: (a) => tails[a.id] ?? [], get_history: (a) => spans[a.id] ?? [], check_env: (a) => a.env.map(check),
-  "plugin:window|set_size": (a) => { const s = JSON.parse(JSON.stringify(a.value)).Logical; size(s.width, s.height); }, "plugin:dialog|open": () => "C:\\bots\\new\\new-bot.exe", draft_bot: () => bot("new", "新的語音 bot", "C:\\bots\\new\\new-bot.exe", true, voice.map((v) => ({ ...v, value: v.default ?? "", is_new: false }))), upsert_bot: (a) => a.spec };
+const own = { "plugin:event|listen": (a) => { heard[a.event] = cbs[a.handler]; }, get_log_tail: (a) => tails[a.id] ?? [], check_env: (a) => a.env.map(check),
+  "plugin:window|set_size": (a) => { const s = JSON.parse(JSON.stringify(a.value)).Logical; size(s.width, s.height); }, "plugin:dialog|open": () => q.get("pick") || "C:\\bots\\new\\new-bot.exe", import_folder: (a) => { if (q.get("bad")) throw "這個資料夾沒有 bot.toml，請改按「新增」選 bot 的 exe"; return a.dir; }, draft_bot: draft, upsert_bot: (a) => a.spec };
 const fixed = { list_bots: bots, list_status: st, get_host_autostart: true, get_notify_failing: true, startup_notice: q.get("notice"), config_path: "C:\\Users\\me\\AppData\\Roaming\\KZ Discord Host\\config.json",
   "plugin:window|inner_size": { width: innerWidth, height: innerHeight }, "plugin:window|scale_factor": 1, "plugin:window|outer_position": { x: 0, y: 0 }, "plugin:window|inner_position": { x: 0, y: 0 }, "plugin:window|is_visible": false };
 window.__TAURI_INTERNALS__ = {
@@ -55,7 +56,7 @@ window.__TAURI_EVENT_PLUGIN_INTERNALS__ = { unregisterListener: () => {} };
 addEventListener("load", () => {
   // measure=<selectors>: left/right edges, read by measure.py through --dump-dom.
   if (q.get("measure")) setTimeout(() => { document.body.dataset.m = JSON.stringify(q.get("measure").split(",").map((s) => [s, [...document.querySelectorAll(s)].filter((e) => e.offsetParent).slice(0, 4).map((e) => { const r = e.getBoundingClientRect(); return [r.left, r.right, r.top]; })])); }, 3000);
-  if (label !== "main") setTimeout(() => heard[label === "bot" ? "open-bot" : "prefs-open"]?.({ payload: q.get("open") === "new" ? null : q.get("open") }), 300);
+  if (label !== "main") setTimeout(() => heard[label === "bot" ? "open-bot" : "prefs-open"]?.({ payload: q.get("open") === "new" ? { id: "new", draft: draft() } : { id: q.get("open"), draft: null } }), 300);
   (q.get("click") || "").split(",").filter(Boolean).forEach((c, n) => setTimeout(() => { const [s, i] = c.split("@"); const el = document.querySelectorAll(s)[+(i || 0)];
     if (el?.tagName === "INPUT") { el.value += "9"; el.dispatchEvent(new Event("input", { bubbles: true })); } else el?.click(); }, 1200 + n * 300));
 });

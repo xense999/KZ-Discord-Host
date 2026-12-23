@@ -28,7 +28,7 @@ watch(text, (msg) => {
 
 <style scoped>
 .toast {
-  position: fixed;
+  position: absolute;
   top: 56px;
   left: 50%;
   z-index: 150;

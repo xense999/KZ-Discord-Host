@@ -7,15 +7,16 @@ from PIL import Image
 EDGE = r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe"
 OUT = Path(__file__).parent / "shots"
 OUT.mkdir(exist_ok=True)
-SHOTS = {"failing": "", "running": "click=.pick@2", "missing": "click=.pick@0", "all": "click=.foot@0", "errors": "click=.pick@2,.logs .btn@0", "empty": "empty=1", "crowd": "n=24", "stopped": "click=.pick@3",
-         "add": "win=bot&open=new", "picked": "win=bot&open=new&click=.start .btn", "bot": "win=bot&open=2", "edited": "win=bot&open=1&click=.row-control .input@0",
-         "leaving": "win=bot&open=1&click=.row-control .input@0,.wbtn.close", "remove": "win=bot&open=1&click=.btn.danger", "long": "win=bot&open=2&long=1", "missing-only": "win=bot&open=2&long=1&click=.tools .btn", "manual": "win=bot&open=4&click=.add", "settings": "win=settings&open=x"}
+SHOTS = {"main": "", "running": "click=.bot@0", "missing": "click=.bot@1", "failing": "click=.bot@2", "crowd": "n=24&click=.bot@3", "errors": "click=.bot@0,.tools .btn@0",
+         "empty": "empty=1", "crowd-closed": "n=24", "duplicate": "pick=C:\\bots\\xense\\xense-bot.exe&click=.foot .btn@1", "no-toml": "bad=1&click=.foot .btn@0", "notice": "notice=expected value at line 1", "settings": "win=settings&open=x",
+         "add": "win=bot&open=new", "bot": "win=bot&open=2", "leaving": "win=bot&open=1&click=.row-control .input@0,.wbtn.close", "remove": "win=bot&open=1&click=.btn.danger", "program": "win=bot&open=1&click=.categories button@1", "manual": "win=bot&open=4&click=.more .link@1,.more .link@0",
+         "long": "win=bot&open=2&long=1", "toggles": "win=bot&open=2&long=1&click=.categories button@3", "missing-only": "win=bot&open=2&long=1&click=.tools .btn"}
 
 def shot(item):
     name, q = item
     f = OUT / f"{name}.png"
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as profile:
-        subprocess.run([EDGE, "--headless=new", "--disable-gpu", f"--user-data-dir={profile}", "--window-size=1040,800",
+        subprocess.run([EDGE, "--headless=new", "--disable-gpu", "--force-prefers-reduced-motion", f"--user-data-dir={profile}", "--window-size=1040,800",
                         "--virtual-time-budget=5000", f"--screenshot={f}", f"http://localhost:1469/.scratch/preview/index.html?{quote(q, safe='=&@,')}"], capture_output=True, timeout=60)
     return Image.open(f).convert("RGB").crop((0, 0, 1000, 660))
 

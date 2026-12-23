@@ -1,27 +1,30 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, watch } from "vue";
 import { LogicalSize, getCurrentWindow } from "@tauri-apps/api/window";
-import { open as openDialog } from "@tauri-apps/plugin-dialog";
 import AppTitlebar from "./components/AppTitlebar.vue";
 import AppTooltip from "./components/AppTooltip.vue";
 import EnvRow from "./components/EnvRow.vue";
 import SaveBar from "./components/SaveBar.vue";
 import ToastPop from "./components/ToastPop.vue";
+import YesNo from "./components/YesNo.vue";
 import { joinArgs, splitArgs } from "./args";
-import { isLive } from "./status";
+import { pickExe } from "./pick";
+import { isLive, lampOn, stateText, useNow } from "./status";
 import { useBotsStore } from "./stores/bots";
 import type { BotSpec, EnvVar } from "./types";
 
 const store = useBotsStore();
 const win = getCurrentWindow();
 
-/** The bot being edited; null shows the "pick an exe" page. */
+/** The bot being edited; null while the window is hidden. */
 const draft = ref<BotSpec | null>(null);
 const saved = ref("");
 /** Not in the list yet. */
 const fresh = ref(false);
 const done = ref(false);
 const args = ref("");
+/** Hidden until asked for: most bots have none. */
+const argsShown = ref(false);
 const problems = ref<(string | null)[]>([]);
 
 const snapshot = () => JSON.stringify([draft.value, args.value]);
@@ -32,6 +35,7 @@ const live = computed(() => !!draft.value && !fresh.value && isLive(store.status
 function show(spec: BotSpec | null, isFresh = false) {
   draft.value = spec && JSON.parse(JSON.stringify(spec));
   args.value = joinArgs(spec?.args ?? []);
+  argsShown.value = args.value !== "";
   fresh.value = isFresh;
   problems.value = [];
   removing.value = leaving.value = done.value = false;
@@ -43,20 +47,25 @@ function show(spec: BotSpec | null, isFresh = false) {
 
 // ── Opening and closing ─────────────────────────────────────────────────────
 const leaving = ref(false);
+interface Target {
+  id: string;
+  /** Set for a bot that is not in the list yet. */
+  draft: BotSpec | null;
+}
 /** Where to go once the unsaved changes are dealt with: another bot, or just close. */
-let next: { id: string | null } | "close" = "close";
+let next: Target | "close" = "close";
 
-async function go(target: { id: string | null }) {
+async function go(target: Target) {
   if (dirty.value) {
-    if (target.id && target.id === draft.value?.id) return;
+    if (target.id === draft.value?.id) return;
     next = target;
     leaving.value = true;
     return;
   }
-  await load(target.id);
+  await load(target);
 }
-async function load(id: string | null) {
-  if (!id) return show(null);
+async function load({ id, draft: spec }: Target) {
+  if (spec) return show(spec, true);
   const broken = await store.sync(id);
   show(store.bots.find((b) => b.id === id) ?? null);
   if (broken) store.notice = broken;
@@ -74,27 +83,10 @@ async function hide() {
 function discard() {
   leaving.value = false;
   if (next === "close") void hide();
-  else void load(next.id);
+  else void load(next);
 }
 
 // ── Editing ─────────────────────────────────────────────────────────────────
-async function pickExe(title: string): Promise<string | null> {
-  const file = await openDialog({ multiple: false, filters: [{ name: "執行檔", extensions: ["exe"] }], title });
-  return typeof file === "string" ? file : null;
-}
-async function add() {
-  const exe = await pickExe("選 bot 的 exe");
-  if (!exe) return;
-  // The same exe twice would log in with one token twice; open the existing bot instead.
-  const existing = store.bots.find((b) => b.exe.toLowerCase() === exe.toLowerCase());
-  if (existing) {
-    await load(existing.id);
-    store.notice = `這個 bot 已經加過了，這是原本的「${existing.name}」`;
-    return;
-  }
-  const spec = await store.draftBot(exe);
-  if (spec) show(spec, true);
-}
 async function replaceExe() {
   const exe = await pickExe("選新的 exe");
   if (!exe || !draft.value) return;
@@ -220,7 +212,7 @@ watch(missing, (n) => n || (onlyMissing.value = false));
 
 // Fixed sizes: the window must not jump while switching categories.
 watch(
-  () => (!draft.value ? [540, 288] : many.value ? [780, 600] : [780, 460]),
+  () => (many.value ? [780, 600] : [780, 500]),
   ([w, h], was) => {
     if (w !== was?.[0] || h !== was[1]) void win.setSize(new LogicalSize(w, h));
   },
@@ -238,12 +230,14 @@ function onKey(e: KeyboardEvent) {
 onMounted(async () => {
   window.addEventListener("keydown", onKey);
   await win.listen("ask-close", close);
-  await win.listen<string | null>("open-bot", (e) => void go({ id: e.payload }));
+  await win.listen<Target>("open-bot", (e) => void go(e.payload));
   await store.initBotWindow();
 });
 onUnmounted(() => window.removeEventListener("keydown", onKey));
 
-const title = computed(() => (!draft.value ? "加入 bot" : fresh.value ? `加入「${draft.value.name}」` : `${draft.value.name} 設定`));
+const now = useNow();
+const status = computed(() => (draft.value && !fresh.value ? store.statuses[draft.value.id] : undefined));
+const title = computed(() => (!draft.value ? "" : fresh.value ? `加入「${draft.value.name}」` : draft.value.name));
 const exeName = computed(() => draft.value?.exe.split(/[\\/]/).pop() ?? "");
 </script>
 
@@ -251,15 +245,11 @@ const exeName = computed(() => draft.value?.exe.split(/[\\/]/).pop() ?? "");
   <div class="winframe">
     <AppTooltip />
     <ToastPop />
-    <AppTitlebar :title="title" child @close="close" />
+    <AppTitlebar :title="title" child @close="close">
+      <span v-if="status" class="lamp" :class="{ on: lampOn(status, now) }" role="img" :aria-label="stateText(status, now)"></span>
+    </AppTitlebar>
 
-    <div v-if="!draft" class="start">
-      <h1>選 bot 的 exe</h1>
-      <p class="dim">要填的設定會自動列出來</p>
-      <button class="btn primary" @click="add">選擇檔案</button>
-    </div>
-
-    <template v-else>
+    <template v-if="draft">
       <div v-if="many" class="tools">
         <input ref="searchBox" v-model="query" class="input" placeholder="搜尋設定" aria-label="搜尋設定" spellcheck="false" />
         <button v-if="missing" class="btn" :class="{ on: onlyMissing }" :aria-pressed="onlyMissing" @click="onlyMissing = !onlyMissing">只看要填的 {{ missing }}</button>
@@ -269,27 +259,26 @@ const exeName = computed(() => draft.value?.exe.split(/[\\/]/).pop() ?? "");
           <button v-for="g in groups" :key="g.name" :class="{ on: !hunting && g.name === current }" @click="pickCategory(g.name)">
             <span class="grow ell">{{ g.name }}</span>
             <span v-if="g.missing" class="badge" :data-tip="`${g.missing} 項要填`">{{ g.missing }}</span>
-            <span v-else class="count">{{ g.rows.length }}</span>
           </button>
-          <button :class="{ on: !hunting && current === PROGRAM }" @click="pickCategory(PROGRAM)"><span class="grow">{{ PROGRAM }}</span><span class="count">4</span></button>
+          <button :class="{ on: !hunting && current === PROGRAM }" @click="pickCategory(PROGRAM)"><span class="grow">{{ PROGRAM }}</span></button>
         </div>
 
         <div class="content scroll">
           <div v-for="g in groups" v-show="groupShown(g)" :key="g.name" class="card">
-            <div class="card-head">{{ g.name }}</div>
+            <div v-if="hunting" class="card-head">{{ g.name }}</div>
             <EnvRow v-for="i in g.rows" :key="i" :hidden="!rowShown(i)" :env="draft.env[i]" :problem="problems[i] ?? null" @remove="draft.env.splice(i, 1)" />
           </div>
           <p v-if="!draft.env.length" class="card none">這個 bot 沒有附設定清單。它需要的變數（例如 DISCORD_TOKEN）要自己新增。</p>
 
           <div v-show="programShown" class="card">
-            <div class="card-head">{{ PROGRAM }}</div>
+            <div v-if="hunting" class="card-head">{{ PROGRAM }}</div>
             <div class="row">
               <div>
                 <div class="row-name">隨程式啟動</div>
                 <div class="row-hint">開啟久世 Discord Host 時一起啟動</div>
               </div>
               <div class="row-control">
-                <button class="switch" role="switch" aria-label="隨程式啟動" :class="{ on: draft.autostart }" :aria-checked="draft.autostart" @click="draft.autostart = !draft.autostart"></button>
+                <YesNo v-model="draft.autostart" label="隨程式啟動" />
               </div>
             </div>
             <div class="row">
@@ -303,16 +292,19 @@ const exeName = computed(() => draft.value?.exe.split(/[\\/]/).pop() ?? "");
                 <button class="btn" @click="replaceExe">更換</button>
               </div>
             </div>
-            <div class="row">
+            <div v-if="argsShown || hunting" class="row">
               <div>
                 <div class="row-name">啟動參數</div>
-                <div class="row-hint">大多數 bot 不用填</div>
+                <div class="row-hint">跟著 exe 一起送出的指令；大多數 bot 不用填</div>
               </div>
               <div class="row-control"><input v-model="args" class="input" aria-label="啟動參數" spellcheck="false" /></div>
             </div>
           </div>
 
-          <button v-if="!hunting && (current === OTHER || current === PROGRAM)" class="link add" data-tip="bot 沒有列出、但你想交給它的環境變數" @click="addVar">新增變數</button>
+          <div v-if="!hunting && (current === OTHER || current === PROGRAM)" class="more">
+            <button class="link" data-tip="bot 沒有列出、但你想交給它的環境變數" @click="addVar">新增變數</button>
+            <button v-if="current === PROGRAM && !argsShown" class="link" data-tip="啟動參數，大多數 bot 不用填" @click="argsShown = true">進階</button>
+          </div>
           <p v-if="nothing" class="empty">沒有符合的設定</p>
         </div>
       </div>
@@ -320,7 +312,7 @@ const exeName = computed(() => draft.value?.exe.split(/[\\/]/).pop() ?? "");
       <div v-if="removing" class="confirm">
         <span class="grow">移除「{{ draft.name }}」？填好的設定會一起刪除，bot 的檔案不會刪。</span>
         <button class="btn" @click="removing = false">取消</button>
-        <button class="btn danger sure" @click="remove">確定移除</button>
+        <button class="btn danger" @click="remove">確定移除</button>
       </div>
       <SaveBar v-else :dirty="dirty" :leaving="leaving" :note="note" :save-text="saveText" :can-undo="!fresh" @save="save" @undo="undo" @discard="discard" @stay="leaving = false">
         <button v-if="!fresh" class="btn danger" @click="removing = true">移除這隻 bot</button>
@@ -330,15 +322,6 @@ const exeName = computed(() => draft.value?.exe.split(/[\\/]/).pop() ?? "");
 </template>
 
 <style scoped>
-.start {
-  margin: auto;
-  display: grid;
-  justify-items: center;
-  gap: 12px;
-}
-.start h1 {
-  font-size: 20px;
-}
 .tools {
   flex: none;
   display: flex;
@@ -361,7 +344,7 @@ const exeName = computed(() => draft.value?.exe.split(/[\\/]/).pop() ?? "");
 }
 .categories button {
   flex: none;
-  height: 38px;
+  height: 40px;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -374,27 +357,19 @@ const exeName = computed(() => draft.value?.exe.split(/[\\/]/).pop() ?? "");
   background: var(--hover);
 }
 .categories button.on {
-  color: var(--text-on-accent);
-  background: var(--accent);
+  color: var(--accent);
+  background: var(--tint);
 }
-/* Both the same width, so the numbers stand in one column. */
-.count,
 .badge {
   min-width: 22px;
-  text-align: center;
-}
-.count {
-  font-size: 13px;
-}
-.badge {
-  height: 20px;
+  height: 22px;
   padding: 0 6px;
   display: grid;
   place-items: center;
   font-size: 12.5px;
   font-weight: 700;
-  color: var(--text-on-accent);
-  background: var(--bad);
+  color: var(--text-strong);
+  background: var(--bad-fill);
   border-radius: var(--radius-pill);
 }
 .content {
@@ -412,9 +387,13 @@ const exeName = computed(() => draft.value?.exe.split(/[\\/]/).pop() ?? "");
   padding: 14px 18px;
   color: var(--text-dim);
 }
-.add {
-  align-self: flex-start;
+.more {
+  display: flex;
+  gap: 18px;
   margin-left: 18px;
+}
+.lamp {
+  margin-right: 12px;
 }
 .confirm {
   flex: none;

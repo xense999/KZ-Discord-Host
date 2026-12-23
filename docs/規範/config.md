@@ -13,7 +13,7 @@
 - `load(path) -> Result<Config, ConfigError>` 讀取設定檔。
 - `load_or_back_up(path) -> (Config, Option<String>)` 供啟動時使用。
 - `save(path, &Config)` 寫入設定檔。
-- `app_dir()`、`config_path()`、`history_path()` 與 `logs_dir()` 回傳 `%APPDATA%\KZ Discord Host\` 下的路徑。
+- `app_dir()`、`config_path()` 與 `logs_dir()` 回傳 `%APPDATA%\KZ Discord Host\` 下的路徑。
 - `ensure_logs_dir() -> io::Result<PathBuf>` 建立並回傳 log 資料夾。
 - `migrate_legacy_dir()` 把舊資料夾 `%APPDATA%\KZ Bot Host\` 搬到新位置。
 - `BotSpec` 提供下列方法：

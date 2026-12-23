@@ -8,10 +8,11 @@
 - `setup(&AppHandle)` 建立系統匣圖示與選單。
 - `show_main(&AppHandle)` 顯示主視窗。
 - `show_settings(&AppHandle)` 顯示設定視窗。
-- `show_bot(&AppHandle, id)` 顯示 bot 視窗。id 是空白時，視窗顯示「加入 bot」。
+- `show_bot(&AppHandle, BotTarget)` 顯示 bot 視窗。
+- 型別 `BotTarget { id, draft }`。清單還沒有該 bot 時，`draft` 是新的 BotSpec。
 - `quit(&AppHandle)` 結束管家。
 - 常數 `MAIN_WINDOW`、`SETTINGS_WINDOW` 與 `BOT_WINDOW`。
-- 事件 `prefs-open` 使設定視窗重新讀取內容。事件 `open-bot` 使 bot 視窗顯示指定的 bot。
+- 事件 `prefs-open` 使設定視窗重新讀取內容。事件 `open-bot` 使 bot 視窗顯示指定的 bot。`open-bot` 的內容是 `BotTarget`。
 
 ## 單一來源
 

@@ -9,8 +9,8 @@ use crate::config::{BotSpec, EnvKind, EnvVar};
 
 pub const MANIFEST_FILE_NAME: &str = "bot.toml";
 
-/// How far above the exe the manifest may sit (`bin\\bot.exe`, `target\\release\\bot.exe`).
-const MAX_LEVELS: usize = 3;
+/// How far above the exe the manifest may sit (`target\\<triple>\\release\\bot.exe`).
+const MAX_LEVELS: usize = 4;
 
 #[derive(Debug, thiserror::Error)]
 pub enum ManifestError {
@@ -18,6 +18,10 @@ pub enum ManifestError {
     Io(#[from] std::io::Error),
     #[error("{MANIFEST_FILE_NAME} 格式錯誤：{0}")]
     Parse(#[from] toml::de::Error),
+    #[error("這個資料夾沒有 {MANIFEST_FILE_NAME}，請改按「新增」選 bot 的 exe")]
+    Missing,
+    #[error("{MANIFEST_FILE_NAME} 寫的執行檔不存在：{0}")]
+    NoExe(String),
 }
 
 #[derive(Deserialize)]
@@ -121,6 +125,20 @@ fn find(exe: &Path) -> Result<Option<(PathBuf, Manifest)>, ManifestError> {
         }
     }
     Ok(None)
+}
+
+/// The exe of the bot whose manifest is in `folder`.
+pub fn exe_in(folder: &Path) -> Result<PathBuf, ManifestError> {
+    let path = folder.join(MANIFEST_FILE_NAME);
+    if !path.is_file() {
+        return Err(ManifestError::Missing);
+    }
+    let manifest: Manifest = toml::from_str(&std::fs::read_to_string(&path)?)?;
+    let exe = resolve(folder, &manifest.exe);
+    if !exe.is_file() {
+        return Err(ManifestError::NoExe(manifest.exe.display().to_string()));
+    }
+    Ok(exe)
 }
 
 /// A new bot for `exe`. Without a manifest only the name can be guessed.
@@ -259,6 +277,16 @@ value = "prod"
         fs::write(dir.path().join(MANIFEST_FILE_NAME), "name = \"x bot\"\nexe = \"target/release/x.exe\"\n").unwrap();
         let spec = draft(&exe).unwrap();
         assert_eq!((spec.name.as_str(), spec.cwd.as_deref()), ("x bot", Some(dir.path())));
+    }
+
+    #[test]
+    fn a_folder_leads_to_its_exe() {
+        let (dir, exe) = folder_with(FULL);
+        assert_eq!(exe_in(dir.path()).unwrap(), exe);
+        fs::remove_file(&exe).unwrap();
+        assert!(matches!(exe_in(dir.path()), Err(ManifestError::NoExe(_))));
+        fs::remove_file(dir.path().join(MANIFEST_FILE_NAME)).unwrap();
+        assert!(matches!(exe_in(dir.path()), Err(ManifestError::Missing)));
     }
 
     #[test]

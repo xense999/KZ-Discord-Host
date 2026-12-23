@@ -5,6 +5,7 @@
 
 ## 公開介面
 
+- `exe_in(folder) -> Result<PathBuf, ManifestError>` 回傳資料夾的 `bot.toml` 指定的 exe。
 - `draft(exe) -> Result<BotSpec, ManifestError>` 為一個 exe 建立新的 BotSpec。
 - `sync(&mut spec) -> Result<(), ManifestError>` 使環境變數的說明與 `bot.toml` 一致。
 - `change_exe(&mut spec, exe) -> Result<(), ManifestError>` 更換 exe。`change_exe` 保留已經填好的值。
@@ -19,8 +20,9 @@
 
 ### 尋找 bot.toml
 
-- 本模組從 exe 的資料夾往上尋找 `bot.toml`。本模組最多檢查 3 個資料夾。
+- 本模組從 exe 的資料夾往上尋找 `bot.toml`。本模組最多檢查 4 個資料夾。
 - `bot.toml` 的 `exe` 指向其他檔案時，本模組忽略該 `bot.toml`。
+- 資料夾沒有 `bot.toml` 時，`exe_in` 回傳錯誤。`bot.toml` 指定的 exe 不存在時，`exe_in` 也回傳錯誤。
 - 本模組不讀取 exe 的內容。沒有 `bot.toml` 時，使用者手動新增環境變數。
 - exe 旁邊的 `bot.toml` 格式錯誤時，本模組回傳錯誤。`type` 的拼字錯誤也是格式錯誤。
 - 本模組以 `bot.toml` 所在的資料夾解析相對路徑。該資料夾也是 `cwd` 的預設值。
