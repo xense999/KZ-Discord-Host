@@ -49,8 +49,9 @@ function stamp(ts: string): string {
       <span class="name" data-tip="開啟久世 Discord Host 時一起啟動">自動啟動</span>
       <ToggleButton label="自動啟動" :model-value="bot.autostart" @update:model-value="store.setAutostart(bot, $event)" />
       <span class="grow"></span>
-      <button class="btn" @click="store.openBotWindow(bot.id)">設定</button>
-      <button class="btn" :class="{ danger: sure }" data-tip="按兩次才會移除；bot 的檔案不會刪" @click="remove">{{ sure ? "確定" : "移除" }}</button>
+      <span class="sep"></span>
+      <button class="plain" @click="store.openBotWindow(bot.id)">設定</button>
+      <button class="plain remove" :class="{ sure }" data-tip="按兩次才會移除；bot 的檔案不會刪" @click="remove">{{ sure ? "確定" : "移除" }}</button>
     </div>
     <p v-if="help" class="help">{{ help }}</p>
     <div class="lines scroll lane">
@@ -58,7 +59,6 @@ function stamp(ts: string): string {
         <span class="time">{{ stamp(l.ts) }}</span>
         <span class="text">{{ l.line }}</span>
       </div>
-      <p v-if="!lines.length" class="empty">啟動後才有紀錄</p>
     </div>
   </section>
 </template>
@@ -100,6 +100,31 @@ function stamp(ts: string): string {
 .edit {
   height: 56px;
   border-bottom: 1px solid var(--line);
+}
+.sep {
+  width: 1px;
+  height: 22px;
+  background: var(--line-strong);
+}
+/* Text only, as in v1.0.0. */
+.plain {
+  flex: none;
+  width: 54px;
+  height: 28px;
+  font-size: 15px;
+  font-weight: 500;
+  text-align: center;
+  color: var(--text-dim);
+  border-radius: var(--radius-sm);
+}
+.plain:hover {
+  color: var(--text-strong);
+  background: var(--hover);
+}
+.remove:hover,
+.remove.sure {
+  color: var(--bad);
+  background: var(--bad-bg);
 }
 .name {
   font-size: 16px;

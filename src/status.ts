@@ -56,6 +56,7 @@ export function isError(l: LogLine): boolean {
 export interface Trouble {
   /** Short: it has to fit on a card. */
   title: string;
+  /** Empty when the title says it all. */
   help: string;
 }
 
@@ -80,9 +81,7 @@ const CAUSES: (Trouble & { match: RegExp })[] = [
 /** What is wrong with a bot and what to do about it; null when nothing is. */
 export function troubleOf(s: StateEvent | undefined, lines: LogLine[], now: number): Trouble | null {
   if (!s) return null;
-  if (s.problems > 0) {
-    return { title: `還有 ${s.problems} 項設定要填`, help: isLive(s) ? "到「設定」填好，重開後才會生效" : "到「設定」填好後就能啟動" };
-  }
+  if (s.problems > 0) return { title: `還有 ${s.problems} 項設定要填`, help: "" };
   return failing(s, now) ? causeOf(s, lines) : null;
 }
 
