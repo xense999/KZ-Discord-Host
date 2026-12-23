@@ -11,7 +11,8 @@ pub mod tray;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 
-use tauri::{AppHandle, Emitter, Manager, RunEvent, WindowEvent};
+use tauri::plugin::TauriPlugin;
+use tauri::{AppHandle, Emitter, Manager, RunEvent, WindowEvent, Wry};
 
 use tauri_plugin_notification::NotificationExt;
 
@@ -51,6 +52,36 @@ impl EventSink for TauriSink {
     }
 }
 
+/// Loads the config and manages `AppState`. A plugin because Tauri creates the
+/// windows before it calls the app's `setup`: managed there, the state could
+/// come after the first command of a page. Register it last, so a second
+/// instance has already left.
+fn state_plugin() -> TauriPlugin<Wry> {
+    tauri::plugin::Builder::new("app-state")
+        .setup(|app, _api| {
+            config::migrate_legacy_dir();
+            let (mut cfg, notice) = config::load_or_back_up(&config::config_path());
+            // An updated bot may have come with new settings. A broken bot.toml
+            // must not keep the bot from starting with what it already has.
+            for bot in &mut cfg.bots {
+                let _ = bot_toml::sync(bot);
+            }
+            let notify_failing = Arc::new(AtomicBool::new(cfg.notify_failing));
+            let sink = Arc::new(TauriSink {
+                app: app.clone(),
+                notify_failing: notify_failing.clone(),
+            });
+            app.manage(AppState {
+                supervisor: Supervisor::new(sink, config::logs_dir(), &cfg.bots),
+                notify_failing,
+                startup_notice: notice,
+                edit_lock: Default::default(),
+            });
+            Ok(())
+        })
+        .build()
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let app = tauri::Builder::default()
@@ -64,34 +95,17 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_opener::init())
+        .plugin(state_plugin())
         .setup(|app| {
-            config::migrate_legacy_dir();
             // A dev build must not take over the installed app's logon entry.
             if !cfg!(debug_assertions) {
                 autostart::migrate_legacy(app.handle());
             }
-            let (mut cfg, notice) = config::load_or_back_up(&config::config_path());
-            // An updated bot may have come with new settings. A broken bot.toml
-            // must not keep the bot from starting with what it already has.
-            for bot in &mut cfg.bots {
-                let _ = bot_toml::sync(bot);
-            }
-            let notify_failing = Arc::new(AtomicBool::new(cfg.notify_failing));
-            let sink = Arc::new(TauriSink {
-                app: app.handle().clone(),
-                notify_failing: notify_failing.clone(),
-            });
-            let supervisor = Supervisor::new(sink, config::logs_dir(), &cfg.bots);
+            let supervisor = &app.state::<AppState>().supervisor;
             let mut refused = false;
-            for bot in cfg.bots.iter().filter(|b| b.autostart) {
+            for bot in supervisor.specs().iter().filter(|b| b.autostart) {
                 refused |= supervisor.start(&bot.id).is_err();
             }
-            app.manage(AppState {
-                supervisor,
-                notify_failing,
-                startup_notice: notice,
-                edit_lock: Default::default(),
-            });
             tray::setup(app.handle())?;
             // A bot that lacks a setting stays off; from the tray nobody would notice.
             if refused || !autostart::launched_minimized() {
