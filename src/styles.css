@@ -1,7 +1,7 @@
 /* ============================================================================
    久世 Discord Host — design system (shared with 久世管理器 / 久世登入器)
    ---------------------------------------------------------------------------
-   Grounds are those of v1.0.0; the accent is 久世管理器's subscription blue.
+   Grounds and accent are those of v1.0.0.
    Components use only these tokens and classes.
    ========================================================================= */
 
@@ -20,7 +20,7 @@
   --card: #222b3a;
   --item: #2a3547;
   --item-hover: #2f3b4f;
-  --item-on: #2e3d58;
+  --item-on: #2b4453;
   --window-edge: rgb(170 195 235 / 0.28);
 
   --line: rgb(170 195 235 / 0.12);
@@ -36,9 +36,9 @@
   --text-on-accent: #0b121f;
 
   /* One accent, never as a filled button: outline, text and a light tint. Red is for trouble only. */
-  --accent: #86b8ff;
-  --tint: rgb(134 184 255 / 0.13);
-  --tint-press: rgb(134 184 255 / 0.22);
+  --accent: #3dd6c3;
+  --tint: rgb(61 214 195 / 0.13);
+  --tint-press: rgb(61 214 195 / 0.22);
   --bad: #ff8078;
   --bad-bg: #3a2830;
   --bad-fill: #d8453b;
@@ -87,7 +87,7 @@ input {
   display: none !important;
 }
 ::selection {
-  background: rgb(134 184 255 / 0.35);
+  background: rgb(61 214 195 / 0.35);
 }
 :focus {
   outline: none;
