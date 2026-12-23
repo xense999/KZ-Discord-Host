@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref, watch } from "vue";
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from "vue";
 import { LogicalSize, getCurrentWindow } from "@tauri-apps/api/window";
 import AppTitlebar from "./components/AppTitlebar.vue";
 import AppTooltip from "./components/AppTooltip.vue";
@@ -9,7 +9,7 @@ import ToastPop from "./components/ToastPop.vue";
 import ToggleButton from "./components/ToggleButton.vue";
 import { joinArgs, splitArgs } from "./args";
 import { pickExe } from "./pick";
-import { isLive, lampOn, stateText, useNow } from "./status";
+import { isLive } from "./status";
 import { useBotsStore } from "./stores/bots";
 import type { BotSpec, EnvVar } from "./types";
 
@@ -158,6 +158,12 @@ async function save() {
 }
 
 const removing = ref(false);
+const cancelButton = ref<HTMLElement | null>(null);
+async function askRemove() {
+  removing.value = true;
+  await nextTick();
+  cancelButton.value?.focus();
+}
 async function remove() {
   if (draft.value && (await store.remove(draft.value.id))) await hide();
 }
@@ -222,6 +228,10 @@ watch(
 const searchBox = ref<HTMLInputElement | null>(null);
 function onKey(e: KeyboardEvent) {
   if (e.isComposing) return;
+  if (removing.value) {
+    if (e.key === "Escape") removing.value = false;
+    return;
+  }
   if (e.key === "Escape") close();
   else if (e.ctrlKey && e.key.toLowerCase() === "s") void save();
   else if (e.ctrlKey && e.key.toLowerCase() === "f") searchBox.value?.focus();
@@ -235,8 +245,6 @@ onMounted(async () => {
 });
 onUnmounted(() => window.removeEventListener("keydown", onKey));
 
-const now = useNow();
-const status = computed(() => (draft.value && !fresh.value ? store.statuses[draft.value.id] : undefined));
 const title = computed(() => (!draft.value ? "" : fresh.value ? `加入「${draft.value.name}」` : draft.value.name));
 const exeName = computed(() => draft.value?.exe.split(/[\\/]/).pop() ?? "");
 </script>
@@ -245,16 +253,14 @@ const exeName = computed(() => draft.value?.exe.split(/[\\/]/).pop() ?? "");
   <div class="winframe">
     <AppTooltip />
     <ToastPop />
-    <AppTitlebar :title="title" child @close="close">
-      <span v-if="status" class="lamp" :class="{ on: lampOn(status, now) }" role="img" :aria-label="stateText(status, now)"></span>
-    </AppTitlebar>
+    <AppTitlebar :title="title" child @close="close" />
 
     <template v-if="draft">
-      <div v-if="many" class="tools">
+      <div v-if="many" class="tools" :inert="removing">
         <input ref="searchBox" v-model="query" class="input" placeholder="搜尋設定" aria-label="搜尋設定" spellcheck="false" />
         <button v-if="missing" class="btn" :class="{ on: onlyMissing }" :aria-pressed="onlyMissing" @click="onlyMissing = !onlyMissing">只看要填的 {{ missing }}</button>
       </div>
-      <div class="middle">
+      <div class="middle" :inert="removing">
         <div class="categories scroll">
           <button v-for="g in groups" :key="g.name" :class="{ on: !hunting && g.name === current }" @click="pickCategory(g.name)">
             <span class="grow ell">{{ g.name }}</span>
@@ -309,14 +315,20 @@ const exeName = computed(() => draft.value?.exe.split(/[\\/]/).pop() ?? "");
         </div>
       </div>
 
-      <div v-if="removing" class="confirm">
-        <span class="grow">移除「{{ draft.name }}」？填好的設定會一起刪除，bot 的檔案不會刪。</span>
-        <button class="btn" @click="removing = false">取消</button>
-        <button class="btn danger" @click="remove">確定移除</button>
-      </div>
-      <SaveBar v-else :dirty="dirty" :leaving="leaving" :note="note" :save-text="saveText" :can-undo="!fresh" @save="save" @undo="undo" @discard="discard" @stay="leaving = false">
-        <button v-if="!fresh" class="btn danger" @click="removing = true">移除這隻 bot</button>
+      <SaveBar :inert="removing" :dirty="dirty" :leaving="leaving" :note="note" :save-text="saveText" :can-undo="!fresh" @save="save" @undo="undo" @discard="discard" @stay="leaving = false">
+        <button v-if="!fresh" class="btn danger" @click="askRemove">移除這隻 bot</button>
       </SaveBar>
+
+      <div v-if="removing" class="veil">
+        <div class="card ask" role="alertdialog" aria-modal="true" aria-labelledby="ask-title" aria-describedby="ask-text">
+          <h1 id="ask-title">移除「{{ draft.name }}」？</h1>
+          <p id="ask-text" class="dim">填好的設定會一起刪除，bot 的檔案不會刪。</p>
+          <div class="answers">
+            <button ref="cancelButton" class="btn" @click="removing = false">取消</button>
+            <button class="btn danger" @click="remove">確定</button>
+          </div>
+        </div>
+      </div>
     </template>
   </div>
 </template>
@@ -392,18 +404,38 @@ const exeName = computed(() => draft.value?.exe.split(/[\\/]/).pop() ?? "");
   gap: 18px;
   margin-left: 18px;
 }
-.lamp {
-  margin-right: 12px;
+/* Below the title bar, which keeps working. */
+.veil {
+  position: absolute;
+  inset: 44px 0 0;
+  z-index: 50;
+  display: grid;
+  place-items: center;
+  background: rgb(0 0 0 / 0.5);
 }
-.confirm {
-  flex: none;
-  min-height: 62px;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 16px;
+.ask {
+  width: 360px;
+  padding: 24px;
+  border-color: var(--line-strong);
+  box-shadow: var(--shadow-float);
+}
+.ask h1 {
+  font-size: 18px;
+  color: var(--text-strong);
+  overflow-wrap: anywhere;
+}
+.ask p {
+  margin-top: 8px;
   font-size: 14px;
-  background: var(--bad-bg);
-  border-top: 1px solid var(--line);
+}
+.answers {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 22px;
+}
+.answers .btn {
+  height: 38px;
+  font-size: 15px;
 }
 </style>

@@ -75,11 +75,11 @@ watch(
 }
 .bot {
   flex: none;
-  height: 64px;
+  height: 52px;
   display: flex;
   align-items: center;
-  gap: 14px;
-  padding: 0 16px 0 18px;
+  gap: 13px;
+  padding: 0 14px 0 16px;
   background: var(--item);
   border: 1px solid var(--line);
   border-radius: var(--radius);

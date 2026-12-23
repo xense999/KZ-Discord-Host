@@ -26,14 +26,14 @@ const trouble = computed(() => troubleOf(status.value, store.logs[props.bot.id] 
 }
 .who > * {
   display: block;
-  line-height: 1.4;
+  line-height: 1.35;
 }
 b {
-  font-size: 16px;
+  font-size: 15px;
   color: var(--text-strong);
 }
 .trouble {
-  font-size: 13.5px;
+  font-size: 13px;
   color: var(--bad);
 }
 </style>
