@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>久世 Discord Host 重新設計 v10：原版的分支</title>
+<style>
+* { box-sizing: border-box; }
+body { margin: 0; min-height: 100vh; background: #5d6877; font: 15px/1.5 "Microsoft JhengHei UI", "Microsoft JhengHei", sans-serif; font-variant-numeric: tabular-nums; -webkit-font-smoothing: antialiased; }
+button, input { font: inherit; color: inherit; } button { padding: 0; text-align: left; background: none; border: 0; cursor: pointer; } button:disabled { cursor: default; opacity: .45; }
+h1, h2, p { margin: 0; font-size: inherit; } b { font-weight: 700; }
+
+/* picker */
+.pick { position: sticky; top: 0; z-index: 9; display: flex; flex-wrap: wrap; gap: 8px 22px; justify-content: center; align-items: center; padding: 10px 16px; background: #14181d; color: #dfe4ea; }
+.pick div { display: flex; gap: 4px; } .pick button { height: 34px; padding: 0 13px; border-radius: 8px; font-size: 14px; font-weight: 700; } .pick button:hover { background: #29313a; } .pick button.on { background: #e8edf3; color: #14181d; }
+.say { max-width: 1000px; margin: 0 auto; padding: 16px 16px 0; color: #fff; font-size: 16px; }
+.stage { padding: 16px 16px 40px; display: flex; justify-content: safe center; overflow-x: auto; }
+
+/* shared parts; every colour comes from the version's tokens */
+.w { position: relative; flex: none; width: var(--ww); height: var(--wh); display: flex; flex-direction: column; overflow: hidden; color: var(--ink); background: var(--page); border-radius: 14px; box-shadow: 0 0 0 1px var(--edge), 0 22px 50px rgb(0 0 0/.35); user-select: none; }
+.w :focus-visible { outline: 2px solid var(--ac); outline-offset: -2px; }
+.scr { min-height: 0; overflow-y: scroll; } .w ::-webkit-scrollbar { width: 10px; } .w ::-webkit-scrollbar-track { background: transparent; } .w ::-webkit-scrollbar-thumb { background: var(--line2); background-clip: content-box; border: 3px solid transparent; border-radius: 9px; } .w ::-webkit-scrollbar-thumb:hover { background-color: var(--dim); }
+.g { flex: 1; min-width: 0; } .ell { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .dim { color: var(--dim); } .w .bad:not(i):not(.grp):not(.chip) { color: var(--bad) !important; }
+.tb { flex: none; display: flex; align-items: center; height: 44px; padding: 0 6px 0 16px; background: var(--bar); color: var(--barink); } .tb > b { font-size: 16px; }
+.win { width: 40px; height: 32px; display: grid; place-items: center; border-radius: 8px; color: var(--barink); opacity: .75; } .win:hover { background: var(--hov); opacity: 1; } .win.x:hover { background: #d8453b; color: #fff; }
+.btn { flex: none; height: 34px; padding: 0 14px; font-size: 14px; font-weight: 700; text-align: center; white-space: nowrap; background: var(--btn); border: 1px solid var(--btnline); border-radius: var(--rs); transition: background .15s, border-color .15s; } .btn:not(:disabled):hover { background: var(--btnhov); } .btn:not(:disabled):active { transform: translateY(1px); }
+.btn.pri, .btn.on { color: var(--onac); background: var(--ac); border-color: var(--ac); } .btn.pri:not(:disabled):hover, .btn.on:hover { background: var(--ac2); } .btn.red { color: var(--bad); border-color: var(--bad); background: none; } .btn.red:hover { background: var(--badbg) !important; }
+.sw { position: relative; flex: none; width: 42px; height: 24px; border-radius: 99px; background: var(--swoff); transition: background .18s; } .sw::after { content: ""; position: absolute; top: 2px; left: 2px; width: 20px; height: 20px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgb(0 0 0/.3); transition: transform .18s; } .sw.on { background: var(--ac); } .sw.on::after { transform: translateX(18px); }
+.sw:hover { box-shadow: 0 0 0 4px var(--hov); }
+.in { width: 100%; min-width: 0; height: 34px; padding: 0 11px; background: var(--field); border: 1px solid var(--line2); border-radius: var(--rs); outline: 0; user-select: text; } .in:hover { border-color: var(--dim); } .in:focus { border-color: var(--ac); box-shadow: inset 0 0 0 1px var(--ac); } .in::placeholder { color: var(--dim); opacity: .8; }
+.ln { display: grid; grid-template-columns: 78px 1fr; padding: 5px calc(var(--px) - 10px) 5px var(--px); font-size: 14px; } .ln.who { grid-template-columns: 78px 120px 1fr; } .ln:hover { background: var(--hov); } .ln span:first-child, .ln.s span:last-child { color: var(--dim); } .ln.e span:last-child { color: var(--bad); } .ln span:last-child { overflow-wrap: anywhere; }
+.lk { flex: none; white-space: nowrap; font-weight: 700; color: var(--ac); font-size: 14px; } .lk:hover { text-decoration: underline; }
+
+/* settings window: categories on the left in every version */
+.set { width: 780px; height: 480px; } .setb { flex: 1; min-height: 0; display: flex; }
+.cats { flex: none; width: 200px; padding: 14px 0 14px 14px; display: flex; flex-direction: column; gap: 4px; } .cats button { display: flex; align-items: center; height: 40px; padding: 0 10px 0 12px; font-weight: 700; color: var(--dim); border-radius: var(--rs); } .cats button:hover { background: var(--hov); color: var(--ink); } .cats button.on { color: var(--onac); background: var(--ac); }
+.cats em { min-width: 22px; height: 22px; font: 700 12.5px/22px inherit; font-style: normal; font-size: 13px; line-height: 22px; text-align: center; border-radius: 99px; } .cats em.n { color: #fff; background: #d8453b; }
+.form { flex: 1; min-width: 0; padding: 14px 4px 14px 14px; } .form > div { background: var(--card); border: 1px solid var(--cardline); border-radius: var(--rc); overflow: hidden; box-shadow: var(--sh); }
+.f { display: grid; grid-template-columns: 1fr 240px; gap: 2px 16px; align-items: center; min-height: 62px; padding: 11px 16px; } .f + .f { border-top: 1px solid var(--line); } .f small { display: block; font-size: 13px; line-height: 1.4; color: var(--dim); } .f .c { display: flex; align-items: center; justify-content: flex-end; gap: 9px; } .f .m { grid-column: 2; font-size: 13px; font-weight: 700; color: var(--bad); }
+.sv { flex: none; display: flex; align-items: center; gap: 8px; height: 62px; padding: 0 14px; background: var(--card); border-top: 1px solid var(--line); } .sv .pri { min-width: 104px; }
+
+.w { --rs: 8px; --rc: 14px; --px: 16px; --sh: none; --cardline: var(--line); --badbg: rgb(255 69 58/.15); --bad: #ff8078; --swoff: rgb(170 195 235/.24); --btnline: rgb(212 216 224/.36); --hov: rgb(160 190 230/.07); --pick: rgb(160 190 230/.14); --line: rgb(170 195 235/.12); --line2: rgb(170 195 235/.3); --field: rgb(160 190 230/.07); --edge: rgb(170 195 235/.28); --ink: #eef2f9; --barink: #f6f8fc; --dim: #b3bccb; }
+.teal { --bar: #090e16; --page: #151c28; --card: #222b3a; --btn: #222b3a; --btnhov: #2c374a; --ac: #3dd6c3; --ac2: #55e0cf; --onac: #0b121f; }
+.w { --go: #35c46a; --stop: #e5484d; } 
+
+/* the lamp: breathing green = running, still red = not running */
+.lamp { position: relative; flex: none; width: var(--lz, 12px); height: var(--lz, 12px); border-radius: 50%; background: var(--stop); transition: background .3s; } .lamp.on { background: var(--go); }
+.lamp.on::after { content: ""; position: absolute; inset: 0; border-radius: 50%; box-shadow: 0 0 0 calc(var(--lz, 12px) * .4) color-mix(in srgb, var(--go) 32%, transparent), 0 0 calc(var(--lz, 12px) * 1.5) var(--go); animation: breathe 2.8s ease-in-out infinite; }
+@keyframes breathe { 0%, 100% { opacity: .08; } 50% { opacity: 1; } }
+.nm { flex: 1; min-width: 0; } .nm b, .nm small { display: block; line-height: 1.4; } .nm b { font-size: 16px; } .nm small { font-size: 13.5px; color: var(--bad); }
+.bar { flex: none; display: flex; align-items: center; gap: 8px; height: 62px; padding: 0 16px; background: var(--bar); color: var(--barink); border-top: 1px solid var(--line); } .bar .btn { height: 38px; padding: 0 18px; } .tb { border-bottom: 1px solid var(--line); }
+.tool { height: 30px; padding: 0 12px; border-radius: 8px; font-size: 14px; font-weight: 700; } .tool:hover { background: var(--hov); }
+.set .tb { gap: 12px; } .set .logs { display: flex; flex-direction: column; height: 100%; } .set .logs > header { flex: none; display: flex; justify-content: flex-end; gap: 8px; padding: 10px; border-bottom: 1px solid var(--line); } .set .logs > div { flex: 1; padding: 6px 0; } .set .cats hr { width: 100%; margin: 6px 0; border: 0; border-top: 1px solid var(--line); }
+
+.gear { width: 32px; height: 32px; margin: 0 8px 0 -8px; display: grid; place-items: center; border-radius: 6px; color: var(--dim); } .gear:hover { background: var(--hov); color: var(--ink); } .gear svg { width: 18px; height: 18px; }
+.L { --ww: 420px; --wh: 640px; transition: width .24s ease; } .L .m { flex: 1; min-height: 0; display: flex; gap: 12px; padding: 12px; }
+.lc { flex: none; width: 396px; min-height: 0; display: flex; flex-direction: column; background: var(--card); border: 1px solid var(--cardline); border-radius: var(--rc); box-shadow: var(--sh); overflow: hidden; }
+.hd { flex: none; display: flex; align-items: center; gap: 8px; height: 48px; padding: 0 16px; font-weight: 700; border-bottom: 1px solid var(--line); } .hd > span:last-child:not(.g) { margin-left: auto; font-weight: 400; color: var(--dim); }
+.lf { flex: none; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 12px 16px; border-top: 1px solid var(--line); } .l { flex: 1; padding: 8px 0 8px 8px; }
+.r { display: flex; align-items: center; gap: 14px; height: 56px; padding: 0 8px 0 12px; border-radius: 9px; transition: background .15s; } .r:hover { background: var(--hov); } .r.on { background: var(--pick); } .r[data-a] { cursor: pointer; } .r .btn { height: 32px; }
+.L0 .nm small { color: var(--dim); }
+.L2 .m { flex-direction: column; gap: 0; padding: 0; } .L2 .cs { flex: 1; padding: 12px 2px 4px 12px; } .L2 .r { height: 64px; margin-bottom: 8px; padding: 0 14px 0 18px; background: var(--card); border: 1px solid var(--cardline); border-radius: 14px; box-shadow: var(--sh); } .L2 .r:hover { background: var(--card); border-color: var(--line2); } .L2 .lf { background: var(--bar); padding: 12px; } .L2 .lf .btn { height: 40px; }
+.pane { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; background: var(--card); border: 1px solid var(--cardline); border-radius: var(--rc); overflow: hidden; } .pane .top { flex: none; display: flex; align-items: center; gap: 8px; height: 60px; padding: 0 16px 0 20px; border-bottom: 1px solid var(--line); } .pane .top .lamp { margin-right: 8px; } .pane .top b { font-size: 18px; } .pane .log { flex: 1; padding: 8px 0; } .pane .pf { flex: none; display: flex; justify-content: flex-end; gap: 8px; padding: 12px 16px; border-top: 1px solid var(--line); }
+.L4 .it { border-radius: 9px; } .L4 .it.on { background: var(--pick); margin: 2px 0; } .L4 .it.on .r { background: none; } .L4 .more { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; padding: 2px 8px 10px 12px; animation: drop .2s ease; } @keyframes drop { from { opacity: 0; transform: translateY(-6px); } }
+.L5 { --ww: 760px; --wh: 520px; } .L5 .lc { width: 100%; } .L5 .l { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; align-content: start; padding: 12px 2px 12px 12px; } .L5 .r { height: 66px; padding: 0 14px 0 18px; background: var(--page); border: 1px solid var(--line); border-radius: 11px; } .L5 .r:hover { background: var(--page); border-color: var(--line2); } .L5 .hd .btn { margin-left: 0; } .L5 .hd { height: 54px; padding-right: 12px; }
+.L6 { --ww: 280px; --wh: 420px; } .L6 .m { padding: 8px 0 8px 8px; } .L6 .l { padding: 0; } .L6 .r { height: 48px; } .L6 .nm small { display: none; } .L6 .tb { padding-left: 14px; } .L6 .tb b { font-size: 14.5px; } .L6 .tb .gear { margin-right: 4px; } .L6 .win { width: 32px; }
+@media (prefers-reduced-motion: reduce) { .more { animation: none !important; } }
+.L7 .l { padding: 12px 2px 4px 12px; } .mc { margin-bottom: 10px; background: #283243; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; box-shadow: 0 3px 8px rgb(0 0 0/.2); transition: border-color .15s; } .mc:hover { border-color: var(--line2); } .mc > div { display: flex; align-items: center; gap: 14px; padding: 0 14px 0 16px; } .mc > div:first-child { height: 58px; } .mc > div:last-child { height: 46px; border-top: 1px solid var(--line); background: rgb(9 14 22/.24); } .mc .btn { height: 30px; min-width: 84px; }
+.w.set { width: 780px; height: 500px; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } .lamp.on::after { animation: none; opacity: .7; } }
+</style>
+</head>
+<body>
+<div class="pick"><div id="pv"></div><div id="ps"></div></div>
+<p class="say" id="say"></p>
+<div class="stage" id="stage"></div>
+<script>
+const $ = (s) => document.querySelector(s), $$ = (s) => document.querySelectorAll(s);
+const VERS = [["原版", "你原本的久世 Discord Host，放在這裡對照。點一隻 bot 會往右展開。"], ["加上開關", "跟原版幾乎一樣，只把「設定」和開關放到每一列，不必點開就能操作。"], ["一隻一張卡", "原版的清單拆成一張張獨立的卡片，跟登入器一樣。"], ["往右展開紀錄", "保留原版的往右展開，但右邊只看紀錄；設定改開自己的視窗。"], ["往下展開", "平常只有燈號、名稱和開關。點一下名稱，才露出設定、紀錄、重開。"], ["兩欄寬版", "視窗放寬，一排兩隻。bot 變多時少捲一半。"], ["迷你版", "最小的視窗，只有燈號、名稱和開關。點名稱就開設定。"], ["管理器風格", "位置照原版：標題和數量在上、匯入和新增在下。卡片換成管理器的樣子，上半是燈號和名稱，下半是設定和開關。"]];
+const SCENES = [["main", "主畫面"], ["crowd", "很多隻"], ["set", "bot 設定"], ["log", "bot 紀錄"]];
+const S = { v: 0, scene: "main", back: "main", open: 0, sel: 0, cat: "頻道", err: false };
+const L = (t, k, m) => ({ t, k, m });
+const base = [
+  { n: "臨時語音", on: true, up: "3 時 12 分", msg: "還有 1 項設定要填", fix: "頻道", full: true, log: [L("13:02:10", "", "小夜 開了頻道「小夜的房間」"), L("12:40:33", "", "頻道「阿哲的房間」沒人了，已刪除"), L("10:50:02", "", "Bot Ready"), L("10:50:01", "s", "已啟動")] },
+  { n: "Xense Bot", on: true, up: "1 天 2 時", log: [L("13:55:41", "", "/quick_report 送出成功"), L("11:20:00", "e", "Interaction error: Unknown interaction"), L("09:40:18", "", "/filter 由 小夜 使用"), L("08:00:02", "", "Bot Ready: Xense"), L("08:00:01", "s", "已啟動")] },
+  { n: "音樂 bot", on: false, msg: "token 不對，登入不了", fix: "連線", log: [L("14:01:01", "e", "Client error: Invalid token"), L("14:01:00", "s", "已啟動")] },
+  { n: "抽獎 bot", on: false, log: [] }];
+const crowd = base.concat(Array.from({ length: 16 }, (_, i) => ({ n: `測試 bot ${i + 1}`, on: i % 4 !== 2, log: [L("12:10:00", "s", "已啟動")] })));
+const bots = () => ((S.scene === "crowd" || S.back === "crowd") ? crowd : base);
+const lamp = (on) => `<span class="lamp ${on ? "on" : ""}" role="img" aria-label="${on ? "執行中" : "沒有執行"}"></span>`;
+const sw = (b, i) => `<button class="sw ${b.on ? "on" : ""}" role="switch" aria-checked="${b.on}" aria-label="執行 ${b.n}" data-a="tog" data-i="${i}"></button>`;
+const nm = (b) => `<div class="nm"><b class="ell">${b.n}</b>${b.msg ? `<small class="ell">${b.msg}</small>` : ""}</div>`;
+const setB = (b, i) => `<button class="btn" data-a="set" data-i="${i}">設定</button>`;
+const each = (f, on) => bots().map((b, i) => (on === undefined || b.on === on ? f(b, i) : "")).join("");
+const gear = `<button class="gear" aria-label="程式設定"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2Z"/><circle cx="12" cy="12" r="3"/></svg></button>`;
+const tb = `<div class="tb">${gear}<b>久世 Discord Host</b><span class="g"></span><button class="win" aria-label="最小化">–</button><button class="win x" aria-label="關閉">×</button></div>`;
+const foot = `<div class="lf"><button class="btn">匯入</button><button class="btn pri">新增</button></div>`;
+const head = () => `<div class="hd"><span>BOT</span><span>${bots().length}</span></div>`;
+const list = (row, f = foot) => `<section class="lc">${head()}<div class="l scr" data-k="l">${each(row)}</div>${f}</section>`;
+const logs = (b) => b.log.map((l) => `<div class="ln ${l.k}"><span>${l.t}</span><span>${l.m}</span></div>`).join("") || `<p class="dim" style="padding:30px;text-align:center">啟動後才有紀錄</p>`;
+const pick = (i) => `data-a="open" data-i="${i}"`, cur = () => bots()[S.open];
+const V = [
+  () => { const b = cur(); return tb + `<div class="m">${list((b, i) => `<div class="r ${i === S.open ? "on" : ""}" ${pick(i)}><span class="lamp" style="background:${b.on ? "#30d158" : "#8b95a5"}"></span><div class="nm"><b class="ell">${b.n}</b><small>${b.on ? `執行中 · ${b.up || "1 時 5 分"}` : "已停止"}</small></div></div>`)}${b ? `<section class="pane"><div class="top"><span class="lamp" style="background:${b.on ? "#30d158" : "#8b95a5"}"></span><b class="g ell">${b.n}</b>${b.on ? `<button class="btn" data-a="tog" data-i="${S.open}">停止</button><button class="btn">重開</button>` : `<button class="btn pri" data-a="tog" data-i="${S.open}">啟動</button>`}</div><div class="top"><b class="g" style="font-size:15px">開啟程式時自動啟動</b><button class="sw on" data-a="flip" aria-label="自動啟動"></button><button class="btn" data-a="set" data-i="${S.open}">編輯</button><button class="btn">移除</button></div><div class="log scr">${logs(b)}</div></section>` : ""}</div>`; },
+  () => tb + `<div class="m">${list((b, i) => `<div class="r">${lamp(b.on)}${nm(b)}${setB(b, i)}${sw(b, i)}</div>`)}</div>`,
+  () => tb + `<div class="m"><div class="cs scr" data-k="l">${each((b, i) => `<div class="r">${lamp(b.on)}${nm(b)}${setB(b, i)}${sw(b, i)}</div>`)}</div>${foot}</div>`,
+  () => { const b = cur(); return tb + `<div class="m">${list((b, i) => `<div class="r ${i === S.open ? "on" : ""}" ${pick(i)}>${lamp(b.on)}${nm(b)}${sw(b, i)}</div>`)}${b ? `<section class="pane"><div class="top">${lamp(b.on)}<b class="g ell">${b.n}</b><button class="btn" ${b.on ? "" : "disabled"}>重開</button>${setB(b, S.open).replace("btn", "btn pri")}</div><div class="log scr">${logs(b)}</div><div class="pf"><button class="btn">開啟紀錄檔</button></div></section>` : ""}</div>`; },
+  () => tb + `<div class="m">${list((b, i) => `<div class="it ${i === S.open ? "on" : ""}"><div class="r" ${pick(i)}>${lamp(b.on)}${nm(b)}${sw(b, i)}</div>${i === S.open ? `<div class="more">${setB(b, i)}<button class="btn" data-a="log" data-i="${i}">紀錄</button><button class="btn" ${b.on ? "" : "disabled"}>重開</button></div>` : ""}</div>`)}</div>`,
+  () => tb + `<div class="m"><section class="lc"><div class="hd"><span>BOT</span><span class="g dim" style="font-weight:400">${bots().length}</span><button class="btn">匯入</button><button class="btn pri">新增</button></div><div class="l scr" data-k="l">${each((b, i) => `<div class="r">${lamp(b.on)}${nm(b)}${setB(b, i)}${sw(b, i)}</div>`)}</div></section></div>`,
+  () => tb + `<div class="m"><div class="l scr" data-k="l">${each((b, i) => `<div class="r" data-a="set" data-i="${i}" title="${b.msg || "打開設定"}">${lamp(b.on)}${nm(b)}${sw(b, i)}</div>`)}</div></div>`,
+  () => tb + `<div class="m">${list((b, i) => `<section class="mc"><div>${lamp(b.on)}${nm(b)}</div><div>${setB(b, i)}<span class="g"></span>${sw(b, i)}</div></section>`)}</div>`];
+
+const inp = (v, n, x = "") => `<input class="in" value="${v}" aria-label="${n}" ${x}>`, tog = (n) => `<button class="sw on" data-a="flip" aria-label="${n}"></button>`;
+const cats = (b) => ({ "連線": [["Discord token", "在 Developer Portal 取得", inp("sample-value", "Discord token", 'type="password"') + `<button class="lk" data-a="eye">顯示</button>`, b.fix === "連線" ? "Discord 不接受這個 token" : ""]],
+  ...(b.full ? { "頻道": [["觸發頻道", "進入後就開一個新頻道", inp("1071376637800763412", "觸發頻道")], ["建立在哪個類別", "新頻道放在這個類別底下", inp("1071401654068461578", "建立在哪個類別")], ["紀錄頻道", "開關頻道時在這裡留言", inp("", "紀錄頻道", 'placeholder="貼上連結或 ID"'), "還沒填"]], "功能": [["預設人數上限", "0 代表不限人數", inp("0", "人數上限", 'style="width:80px;text-align:right"') + "人"], ["可以踢人", "控制面板上顯示踢人按鈕", tog("可以踢人")]] } : {}),
+  "程式": [["隨程式啟動", "開啟久世 Discord Host 時一起啟動", tog("隨程式啟動")], ["顯示名稱", "", inp(b.n, "顯示名稱")], ["執行檔", "", `<span class="dim">bot.exe</span><button class="btn">更換</button>`], ["重新啟動", "關掉再開一次", `<button class="btn" ${b.on ? "" : "disabled"}>重開</button>`]] });
+const setWin = () => { const b = bots()[S.sel] || bots()[0], C = cats(b), log = S.cat === "紀錄"; if (!log && !C[S.cat]) S.cat = "連線"; const ls = b.log.filter((l) => !S.err || l.k === "e");
+  return `<div class="tb">${lamp(b.on)}<b>${b.n}</b><span class="g"></span><button class="win x" aria-label="關閉" data-a="home">×</button></div><div class="setb"><div class="cats">${Object.entries(C).map(([n, r]) => { const m = r.filter((x) => x[3]).length; return `<button class="${n === S.cat ? "on" : ""}" data-a="cat" data-n="${n}"><span class="g">${n}</span>${m ? `<em class="n">${m}</em>` : ""}</button>`; }).join("")}<hr><button class="${log ? "on" : ""}" data-a="cat" data-n="紀錄">紀錄</button></div>
+  <div class="form ${log ? "" : "scr"}" ${log ? 'style="padding:14px"' : ""}><div ${log ? 'style="height:100%"' : ""}>${log ? `<div class="logs"><header><button class="btn ${S.err ? "on" : ""}" data-a="err">只看錯誤</button><button class="btn">開啟紀錄檔</button></header><div class="scr">${ls.map((l) => `<div class="ln ${l.k}"><span>${l.t}</span><span>${l.m}</span></div>`).join("") || `<p class="dim" style="padding:30px;text-align:center">${b.log.length ? "沒有錯誤" : "啟動後才有紀錄"}</p>`}</div></div>` : C[S.cat].map(([n, h, c, m]) => `<div class="f"><div><b>${n}</b>${h ? `<small>${h}</small>` : ""}</div><div class="c">${c}</div>${m ? `<div class="m">${m}</div>` : ""}</div>`).join("")}</div></div></div>
+  <div class="sv"><button class="btn red">移除這隻 bot</button><span class="g"></span><button class="btn">還原</button><button class="btn pri" data-a="home">儲存</button></div>`; };
+const isSet = () => S.scene === "set" || S.scene === "log";
+let anim = false;
+function draw() {
+  const at = {}; $$("[data-k]").forEach((e) => (at[e.dataset.k] = e.scrollTop));
+  const seg = (id, items, cur, key) => ($(id).innerHTML = items.map(([k, t]) => `<button class="${k === cur ? "on" : ""}" aria-pressed="${k === cur}" data-p="${key}" data-x="${k}">${t}</button>`).join(""));
+  seg("#pv", VERS.map((v, i) => [i, i ? `${i} ${v[0]}` : v[0]]), S.v, "v"); seg("#ps", SCENES, isSet() ? (S.cat === "紀錄" ? "log" : "set") : S.scene, "scene");
+  $("#say").textContent = VERS[S.v][1]; const was = $(".w:not(.set)")?.offsetWidth, wide = !isSet() && (S.v === 0 || S.v === 3) && cur();
+  $("#stage").innerHTML = `<div class="w teal ${isSet() ? "set" : `L L${S.v}`}">${isSet() ? setWin() : V[S.v]()}</div>`;
+  const W = $(".w"); if (wide || was) { const to = wide ? 960 : null; if (to && was && was !== to && anim) { W.style.width = was + "px"; W.offsetWidth; } if (to) W.style.width = "960px"; else if (anim && was && was !== W.offsetWidth) { const e = W.offsetWidth; W.style.width = was + "px"; W.offsetWidth; W.style.width = e + "px"; } } anim = false;
+  $$("[data-k]").forEach((e) => (e.scrollTop = at[e.dataset.k] || 0));
+}
+const go = (x) => { if (x === "log") S.cat = "紀錄"; else if (x === "set") { if (S.cat === "紀錄") S.cat = "頻道"; } else S.back = x; S.scene = x; };
+addEventListener("click", (e) => {
+  const p = e.target.closest("[data-p]");
+  if (p) { const { p: k, x } = p.dataset; if (k === "v") S.v = +x; else go(x); return draw(); }
+  const a = e.target.closest("[data-a]"); if (!a) return; const i = +a.dataset.i;
+  switch (a.dataset.a) {
+    case "tog": { const b = bots()[i]; b.on = !b.on; if (b.on && !b.log.length) b.log = [L("14:02:00", "s", "已啟動")]; a.classList.toggle("on"); return setTimeout(draw, 190); }
+    case "set": S.sel = i; S.cat = bots()[i].fix || "連線"; S.scene = "set"; break;
+    case "open": S.open = S.open === i ? -1 : i; anim = true; break; case "log": S.sel = i; S.cat = "紀錄"; S.scene = "log"; break;
+    case "home": S.scene = S.back; break; case "cat": S.cat = a.dataset.n; break; case "err": S.err = !S.err; break;
+    case "flip": return a.classList.toggle("on");
+    case "eye": { const n = a.previousElementSibling; n.type = n.type === "text" ? "password" : "text"; a.textContent = n.type === "text" ? "隱藏" : "顯示"; return; }
+  }
+  draw();
+});
+const h = new URLSearchParams(location.hash.slice(1)); if (h.has("v")) S.v = h.get("v") - 1; if (h.has("s")) go(h.get("s")); if (h.has("o")) S.open = +h.get("o");
+draw();
+</script>
+</body>
+</html>
