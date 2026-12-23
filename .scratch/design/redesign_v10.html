@@ -61,11 +61,12 @@ h1, h2, p { margin: 0; font-size: inherit; } b { font-weight: 700; }
 .L0 .nm small { color: var(--dim); }
 .L2 .m { flex-direction: column; gap: 0; padding: 0; } .L2 .cs { flex: 1; padding: 12px 2px 4px 12px; } .L2 .r { height: 64px; margin-bottom: 8px; padding: 0 14px 0 18px; background: var(--card); border: 1px solid var(--cardline); border-radius: 14px; box-shadow: var(--sh); } .L2 .r:hover { background: var(--card); border-color: var(--line2); } .L2 .lf { background: var(--bar); padding: 12px; } .L2 .lf .btn { height: 40px; }
 .pane { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; background: var(--card); border: 1px solid var(--cardline); border-radius: var(--rc); overflow: hidden; } .pane .top { flex: none; display: flex; align-items: center; gap: 8px; height: 60px; padding: 0 16px 0 20px; border-bottom: 1px solid var(--line); } .pane .top .lamp { margin-right: 8px; } .pane .top b { font-size: 18px; } .pane .log { flex: 1; padding: 8px 0; } .pane .pf { flex: none; display: flex; justify-content: flex-end; gap: 8px; padding: 12px 16px; border-top: 1px solid var(--line); }
-.L4 .it { border-radius: 9px; } .L4 .it.on { background: var(--pick); margin: 2px 0; } .L4 .it.on .r { background: none; } .L4 .more { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; padding: 2px 8px 10px 12px; animation: drop .2s ease; } @keyframes drop { from { opacity: 0; transform: translateY(-6px); } }
+.L4 .it { border-radius: 9px; } .L4 .it.on { background: var(--pick); margin: 2px 0; } .L4 .it.on .r { background: none; } .L4 .more { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; padding: 2px 10px 10px 10px; animation: drop .2s ease; } @keyframes drop { from { opacity: 0; transform: translateY(-6px); } }
 .L5 { --ww: 760px; --wh: 520px; } .L5 .lc { width: 100%; } .L5 .l { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; align-content: start; padding: 12px 2px 12px 12px; } .L5 .r { height: 66px; padding: 0 14px 0 18px; background: var(--page); border: 1px solid var(--line); border-radius: 11px; } .L5 .r:hover { background: var(--page); border-color: var(--line2); } .L5 .hd .btn { margin-left: 0; } .L5 .hd { height: 54px; padding-right: 12px; }
 .L6 { --ww: 280px; --wh: 420px; } .L6 .m { padding: 8px 0 8px 8px; } .L6 .l { padding: 0; } .L6 .r { height: 48px; } .L6 .nm small { display: none; } .L6 .tb { padding-left: 14px; } .L6 .tb b { font-size: 14.5px; } .L6 .tb .gear { margin-right: 4px; } .L6 .win { width: 32px; }
 @media (prefers-reduced-motion: reduce) { .more { animation: none !important; } }
-.L7 .l { padding: 12px 2px 4px 12px; } .mc { margin-bottom: 8px; background: #283243; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; box-shadow: 0 3px 8px rgb(0 0 0/.2); transition: border-color .15s; } .mc:hover { border-color: var(--line2); } .mc > div { display: flex; align-items: center; gap: 14px; padding: 0 14px 0 16px; } .mc > div:first-child { height: 55px; } .mc > div:last-child { height: 43px; border-top: 1px solid var(--line); background: rgb(9 14 22/.24); } .mc .btn { height: 30px; min-width: 84px; }
+.L7 .l { padding: 12px 2px 4px 12px; } .mc { margin-bottom: 8px; background: #283243; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; box-shadow: 0 3px 8px rgb(0 0 0/.2); transition: border-color .15s; } .mc:hover { border-color: var(--line2); } .mc > div { display: flex; align-items: center; gap: 14px; padding: 0 14px 0 16px; } .mc > div:first-child { height: 55px; } .mc > div:last-child { height: 43px; border-top: 1px solid var(--line); background: rgb(9 14 22/.24); } .mc > div:last-child { gap: 8px; padding: 0 12px; } .mc .btn { flex: 1; height: 30px; }
+.r .btn { width: 60px; padding: 0; } .r .btn + .btn { margin-left: -6px; } .more .btn { padding: 0; } .yn { display: flex; border: 1px solid var(--btnline); border-radius: 8px; overflow: hidden; } .yn button { width: 48px; height: 32px; text-align: center; font-size: 14px; font-weight: 700; color: var(--dim); } .yn button:hover { background: var(--hov); } .yn button + button { border-left: 1px solid var(--btnline); } .yn button.on { color: var(--onac); background: var(--ac); }
 .w.set { width: 780px; height: 500px; }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } .lamp.on::after { animation: none; opacity: .7; } }
 </style>
@@ -76,7 +77,7 @@ h1, h2, p { margin: 0; font-size: inherit; } b { font-weight: 700; }
 <div class="stage" id="stage"></div>
 <script>
 const $ = (s) => document.querySelector(s), $$ = (s) => document.querySelectorAll(s);
-const VERS = [["原版", "你原本的久世 Discord Host，放在這裡對照。點一隻 bot 會往右展開。"], ["加上開關", "跟原版幾乎一樣，只把「設定」和開關放到每一列，不必點開就能操作。"], ["一隻一張卡", "原版的清單拆成一張張獨立的卡片，跟登入器一樣。"], ["往右展開紀錄", "保留原版的往右展開，但右邊只看紀錄；設定改開自己的視窗。"], ["往下展開", "平常只有燈號、名稱和開關。點一下名稱，才露出設定、紀錄、重開。"], ["兩欄寬版", "視窗放寬，一排兩隻。bot 變多時少捲一半。"], ["迷你版", "最小的視窗，只有燈號、名稱和開關。點名稱就開設定。"], ["管理器風格", "位置照原版：標題和數量在上、匯入和新增在下。卡片換成管理器的樣子，上半是燈號和名稱，下半是設定和開關。"]];
+const VERS = [["原版", "你原本的久世 Discord Host，放在這裡對照。點一隻 bot 會往右展開。"], ["加上按鈕", "跟原版幾乎一樣，只把「停止」和「設定」放到每一列，不必點開就能操作。"], ["一隻一張卡", "原版的清單拆成一張張獨立的卡片，跟登入器一樣。"], ["往右展開紀錄", "保留原版的往右展開，但右邊只看紀錄；設定改開自己的視窗。"], ["往下展開", "平常只有燈號和名稱。點一下，才露出停止、設定、紀錄、重開。"], ["兩欄寬版", "視窗放寬，一排兩隻。bot 變多時少捲一半。"], ["迷你版", "最小的視窗，只有燈號、名稱和一顆啟動／停止按鈕。點名稱就開設定。"], ["管理器風格", "位置照原版：標題和數量在上、匯入和新增在下。卡片換成管理器的樣子，上半是燈號和名稱，下半是停止和設定。"]];
 const SCENES = [["main", "主畫面"], ["crowd", "很多隻"], ["set", "bot 設定"], ["log", "bot 紀錄"]];
 const S = { v: 0, scene: "main", back: "main", open: 0, sel: 0, cat: "頻道", err: false };
 const L = (t, k, m) => ({ t, k, m });
@@ -88,7 +89,7 @@ const base = [
 const crowd = base.concat(Array.from({ length: 16 }, (_, i) => ({ n: `測試 bot ${i + 1}`, on: i % 4 !== 2, log: [L("12:10:00", "s", "已啟動")] })));
 const bots = () => ((S.scene === "crowd" || S.back === "crowd") ? crowd : base);
 const lamp = (on) => `<span class="lamp ${on ? "on" : ""}" role="img" aria-label="${on ? "執行中" : "沒有執行"}"></span>`;
-const sw = (b, i) => `<button class="sw ${b.on ? "on" : ""}" role="switch" aria-checked="${b.on}" aria-label="執行 ${b.n}" data-a="tog" data-i="${i}"></button>`;
+const sw = (b, i) => `<button class="btn pw" data-a="tog" data-i="${i}" aria-label="${b.on ? "停止" : "啟動"} ${b.n}">${b.on ? "停止" : "啟動"}</button>`;
 const nm = (b) => `<div class="nm"><b class="ell">${b.n}</b>${b.msg ? `<small class="ell">${b.msg}</small>` : ""}</div>`;
 const setB = (b, i) => `<button class="btn" data-a="set" data-i="${i}">設定</button>`;
 const each = (f, on) => bots().map((b, i) => (on === undefined || b.on === on ? f(b, i) : "")).join("");
@@ -101,15 +102,15 @@ const logs = (b) => b.log.map((l) => `<div class="ln ${l.k}"><span>${l.t}</span>
 const pick = (i) => `data-a="open" data-i="${i}"`, cur = () => bots()[S.open];
 const V = [
   () => { const b = cur(); return tb + `<div class="m">${list((b, i) => `<div class="r ${i === S.open ? "on" : ""}" ${pick(i)}><span class="lamp" style="background:${b.on ? "#30d158" : "#8b95a5"}"></span><div class="nm"><b class="ell">${b.n}</b><small>${b.on ? `執行中 · ${b.up || "1 時 5 分"}` : "已停止"}</small></div></div>`)}${b ? `<section class="pane"><div class="top"><span class="lamp" style="background:${b.on ? "#30d158" : "#8b95a5"}"></span><b class="g ell">${b.n}</b>${b.on ? `<button class="btn" data-a="tog" data-i="${S.open}">停止</button><button class="btn">重開</button>` : `<button class="btn pri" data-a="tog" data-i="${S.open}">啟動</button>`}</div><div class="top"><b class="g" style="font-size:15px">開啟程式時自動啟動</b><button class="sw on" data-a="flip" aria-label="自動啟動"></button><button class="btn" data-a="set" data-i="${S.open}">編輯</button><button class="btn">移除</button></div><div class="log scr">${logs(b)}</div></section>` : ""}</div>`; },
-  () => tb + `<div class="m">${list((b, i) => `<div class="r">${lamp(b.on)}${nm(b)}${setB(b, i)}${sw(b, i)}</div>`)}</div>`,
-  () => tb + `<div class="m"><div class="cs scr" data-k="l">${each((b, i) => `<div class="r">${lamp(b.on)}${nm(b)}${setB(b, i)}${sw(b, i)}</div>`)}</div>${foot}</div>`,
-  () => { const b = cur(); return tb + `<div class="m">${list((b, i) => `<div class="r ${i === S.open ? "on" : ""}" ${pick(i)}>${lamp(b.on)}${nm(b)}${sw(b, i)}</div>`)}${b ? `<section class="pane"><div class="top">${lamp(b.on)}<b class="g ell">${b.n}</b><button class="btn" ${b.on ? "" : "disabled"}>重開</button>${setB(b, S.open).replace("btn", "btn pri")}</div><div class="log scr">${logs(b)}</div><div class="pf"><button class="btn">開啟紀錄檔</button></div></section>` : ""}</div>`; },
-  () => tb + `<div class="m">${list((b, i) => `<div class="it ${i === S.open ? "on" : ""}"><div class="r" ${pick(i)}>${lamp(b.on)}${nm(b)}${sw(b, i)}</div>${i === S.open ? `<div class="more">${setB(b, i)}<button class="btn" data-a="log" data-i="${i}">紀錄</button><button class="btn" ${b.on ? "" : "disabled"}>重開</button></div>` : ""}</div>`)}</div>`,
-  () => tb + `<div class="m"><section class="lc"><div class="hd"><span>BOT</span><span class="g dim" style="font-weight:400">${bots().length}</span><button class="btn">匯入</button><button class="btn pri">新增</button></div><div class="l scr" data-k="l">${each((b, i) => `<div class="r">${lamp(b.on)}${nm(b)}${setB(b, i)}${sw(b, i)}</div>`)}</div></section></div>`,
+  () => tb + `<div class="m">${list((b, i) => `<div class="r">${lamp(b.on)}${nm(b)}${sw(b, i)}${setB(b, i)}</div>`)}</div>`,
+  () => tb + `<div class="m"><div class="cs scr" data-k="l">${each((b, i) => `<div class="r">${lamp(b.on)}${nm(b)}${sw(b, i)}${setB(b, i)}</div>`)}</div>${foot}</div>`,
+  () => { const b = cur(); return tb + `<div class="m">${list((b, i) => `<div class="r ${i === S.open ? "on" : ""}" ${pick(i)}>${lamp(b.on)}${nm(b)}</div>`)}${b ? `<section class="pane"><div class="top">${lamp(b.on)}<b class="g ell">${b.n}</b>${sw(b, S.open)}<button class="btn" ${b.on ? "" : "disabled"}>重開</button>${setB(b, S.open).replace("btn", "btn pri")}</div><div class="log scr">${logs(b)}</div><div class="pf"><button class="btn">開啟紀錄檔</button></div></section>` : ""}</div>`; },
+  () => tb + `<div class="m">${list((b, i) => `<div class="it ${i === S.open ? "on" : ""}"><div class="r" ${pick(i)}>${lamp(b.on)}${nm(b)}</div>${i === S.open ? `<div class="more">${sw(b, i)}${setB(b, i)}<button class="btn" data-a="log" data-i="${i}">紀錄</button><button class="btn" ${b.on ? "" : "disabled"}>重開</button></div>` : ""}</div>`)}</div>`,
+  () => tb + `<div class="m"><section class="lc"><div class="hd"><span>BOT</span><span class="g dim" style="font-weight:400">${bots().length}</span><button class="btn">匯入</button><button class="btn pri">新增</button></div><div class="l scr" data-k="l">${each((b, i) => `<div class="r">${lamp(b.on)}${nm(b)}${sw(b, i)}${setB(b, i)}</div>`)}</div></section></div>`,
   () => tb + `<div class="m"><div class="l scr" data-k="l">${each((b, i) => `<div class="r" data-a="set" data-i="${i}" title="${b.msg || "打開設定"}">${lamp(b.on)}${nm(b)}${sw(b, i)}</div>`)}</div></div>`,
-  () => tb + `<div class="m">${list((b, i) => `<section class="mc"><div>${lamp(b.on)}${nm(b)}</div><div>${setB(b, i)}<span class="g"></span>${sw(b, i)}</div></section>`)}</div>`];
+  () => tb + `<div class="m">${list((b, i) => `<section class="mc"><div>${lamp(b.on)}${nm(b)}</div><div>${sw(b, i)}${setB(b, i)}</div></section>`)}</div>`];
 
-const inp = (v, n, x = "") => `<input class="in" value="${v}" aria-label="${n}" ${x}>`, tog = (n) => `<button class="sw on" data-a="flip" aria-label="${n}"></button>`;
+const inp = (v, n, x = "") => `<input class="in" value="${v}" aria-label="${n}" ${x}>`, tog = (n) => `<div class="yn" role="group" aria-label="${n}"><button class="on" data-a="yn">開</button><button data-a="yn">關</button></div>`;
 const cats = (b) => ({ "連線": [["Discord token", "在 Developer Portal 取得", inp("sample-value", "Discord token", 'type="password"') + `<button class="lk" data-a="eye">顯示</button>`, b.fix === "連線" ? "Discord 不接受這個 token" : ""]],
   ...(b.full ? { "頻道": [["觸發頻道", "進入後就開一個新頻道", inp("1071376637800763412", "觸發頻道")], ["建立在哪個類別", "新頻道放在這個類別底下", inp("1071401654068461578", "建立在哪個類別")], ["紀錄頻道", "開關頻道時在這裡留言", inp("", "紀錄頻道", 'placeholder="貼上連結或 ID"'), "還沒填"]], "功能": [["預設人數上限", "0 代表不限人數", inp("0", "人數上限", 'style="width:80px;text-align:right"') + "人"], ["可以踢人", "控制面板上顯示踢人按鈕", tog("可以踢人")]] } : {}),
   "程式": [["隨程式啟動", "開啟久世 Discord Host 時一起啟動", tog("隨程式啟動")], ["顯示名稱", "", inp(b.n, "顯示名稱")], ["執行檔", "", `<span class="dim">bot.exe</span><button class="btn">更換</button>`], ["重新啟動", "關掉再開一次", `<button class="btn" ${b.on ? "" : "disabled"}>重開</button>`]] });
@@ -134,10 +135,11 @@ addEventListener("click", (e) => {
   if (p) { const { p: k, x } = p.dataset; if (k === "v") S.v = +x; else go(x); return draw(); }
   const a = e.target.closest("[data-a]"); if (!a) return; const i = +a.dataset.i;
   switch (a.dataset.a) {
-    case "tog": { const b = bots()[i]; b.on = !b.on; if (b.on && !b.log.length) b.log = [L("14:02:00", "s", "已啟動")]; a.classList.toggle("on"); return setTimeout(draw, 190); }
+    case "tog": { const b = bots()[i]; b.on = !b.on; if (b.on && !b.log.length) b.log = [L("14:02:00", "s", "已啟動")]; break; }
     case "set": S.sel = i; S.cat = bots()[i].fix || "連線"; S.scene = "set"; break;
     case "open": S.open = S.open === i ? -1 : i; anim = true; break; case "log": S.sel = i; S.cat = "紀錄"; S.scene = "log"; break;
     case "home": S.scene = S.back; break; case "cat": S.cat = a.dataset.n; break; case "err": S.err = !S.err; break;
+    case "yn": [...a.parentNode.children].forEach((e) => e.classList.toggle("on", e === a)); return;
     case "flip": return a.classList.toggle("on");
     case "eye": { const n = a.previousElementSibling; n.type = n.type === "text" ? "password" : "text"; a.textContent = n.type === "text" ? "隱藏" : "顯示"; return; }
   }
