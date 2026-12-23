@@ -80,20 +80,6 @@ async function hide() {
   await win.hide();
   show(null);
 }
-// The main window can remove this bot or switch its autostart meanwhile; saving
-// must neither bring the bot back nor undo the switch.
-watch(
-  () => store.bots,
-  (bots) => {
-    if (!draft.value || fresh.value) return;
-    const now = bots.find((b) => b.id === draft.value?.id);
-    if (!now) return void hide();
-    const [was, text] = JSON.parse(saved.value) as [BotSpec, string];
-    if (was.autostart === now.autostart) return;
-    draft.value.autostart = was.autostart = now.autostart;
-    saved.value = JSON.stringify([was, text]);
-  },
-);
 function discard() {
   leaving.value = false;
   if (next === "close") void hide();

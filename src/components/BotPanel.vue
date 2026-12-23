@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { computed } from "vue";
 import BotName from "./BotName.vue";
-import ToggleButton from "./ToggleButton.vue";
+import GearIcon from "./GearIcon.vue";
 import { useBotsStore } from "../stores/bots";
 import { isError, isLive, troubleOf } from "../status";
 import type { BotSpec } from "../types";
@@ -20,14 +20,6 @@ const help = computed(() => {
   return status.value?.needs_restart ? "設定改過了，重開後才會用新的設定" : "";
 });
 
-// Removing takes a second click within 3 s.
-const sure = ref(false);
-function remove() {
-  if (sure.value) return void store.remove(props.bot.id);
-  sure.value = true;
-  window.setTimeout(() => (sure.value = false), 3000);
-}
-
 const lines = computed(() => all.value.map((l) => ({ ...l, bad: isError(l) })).reverse());
 
 const dayOf = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -45,14 +37,6 @@ function stamp(ts: string): string {
       <button v-else class="btn" @click="store.start(bot.id)">啟動</button>
       <button class="btn" :disabled="!live" @click="store.restart(bot.id)">重開</button>
     </header>
-    <div class="edit">
-      <span class="name" data-tip="開啟久世 Discord Host 時一起啟動">自動啟動</span>
-      <ToggleButton label="自動啟動" :model-value="bot.autostart" @update:model-value="store.setAutostart(bot, $event)" />
-      <span class="grow"></span>
-      <span class="sep"></span>
-      <button class="plain" @click="store.openBotWindow(bot.id)">設定</button>
-      <button class="plain remove" :class="{ sure }" data-tip="按兩次才會移除；bot 的檔案不會刪" @click="remove">{{ sure ? "確定" : "移除" }}</button>
-    </div>
     <p v-if="help" class="help">{{ help }}</p>
     <div class="lines scroll lane">
       <div v-for="l in lines" :key="l.seq" class="line" :class="{ bad: l.bad, host: l.stream === 'system' }">
@@ -60,26 +44,25 @@ function stamp(ts: string): string {
         <span class="text">{{ l.line }}</span>
       </div>
     </div>
+    <button class="btn settings" data-tip="設定" aria-label="設定" @click="store.openBotWindow(bot.id)"><GearIcon /></button>
   </section>
 </template>
 
 <style scoped>
 .panel {
+  position: relative;
   flex: none;
   width: 528px;
   display: flex;
   flex-direction: column;
 }
-.top,
-.edit {
+.top {
   flex: none;
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 0 20px 0 24px;
-}
-.top {
   height: 72px;
+  padding: 0 20px 0 24px;
   border-bottom: 1px solid var(--line);
 }
 .top :deep(.lamp) {
@@ -97,39 +80,21 @@ function stamp(ts: string): string {
   padding: 0;
   font-size: 16px;
 }
-.edit {
-  height: 56px;
-  border-bottom: 1px solid var(--line);
+/* Floats over the log, on the line of the buttons under the list. */
+.settings {
+  position: absolute;
+  right: 20px;
+  bottom: 16px;
+  width: 42px;
+  height: 42px;
+  display: grid;
+  place-items: center;
+  background: var(--item);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-float);
 }
-.sep {
-  width: 1px;
-  height: 22px;
-  background: var(--line-strong);
-}
-/* Text only, as in v1.0.0. */
-.plain {
-  flex: none;
-  width: 54px;
-  height: 28px;
-  font-size: 15px;
-  font-weight: 500;
-  text-align: center;
-  color: var(--text-dim);
-  border-radius: var(--radius-sm);
-}
-.plain:hover {
-  color: var(--text-strong);
-  background: var(--hover);
-}
-.remove:hover,
-.remove.sure {
-  color: var(--bad);
-  background: var(--bad-bg);
-}
-.name {
-  font-size: 16px;
-  font-weight: 600;
-  color: var(--text-strong);
+.settings:hover:not(:disabled) {
+  background: var(--item-on);
 }
 .help {
   flex: none;
@@ -139,7 +104,8 @@ function stamp(ts: string): string {
 }
 .lines {
   flex: 1;
-  padding: 10px 0;
+  /* The last line can be scrolled clear of the floating button. */
+  padding: 10px 0 74px;
   user-select: text;
   cursor: text;
 }

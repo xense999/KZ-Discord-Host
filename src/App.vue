@@ -4,6 +4,7 @@ import AppTitlebar from "./components/AppTitlebar.vue";
 import AppTooltip from "./components/AppTooltip.vue";
 import BotList from "./components/BotList.vue";
 import BotPanel from "./components/BotPanel.vue";
+import GearIcon from "./components/GearIcon.vue";
 import ToastPop from "./components/ToastPop.vue";
 import { growWindow, shrinkWindow } from "./unfold";
 import { useNow } from "./status";
@@ -39,7 +40,7 @@ watch(
     <ToastPop />
     <AppTitlebar title="久世 Discord Host">
       <button class="gear" data-tip="程式設定" aria-label="程式設定" @click="store.openSettings()">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2Z" /><circle cx="12" cy="12" r="3" /></svg>
+        <GearIcon />
       </button>
     </AppTitlebar>
 
@@ -69,10 +70,6 @@ watch(
 .gear:hover {
   color: var(--text-strong);
   background: var(--hover);
-}
-.gear svg {
-  width: 18px;
-  height: 18px;
 }
 .notice {
   flex: none;
