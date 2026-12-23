@@ -1,0 +1,353 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>久世 Discord Host 重新設計 v7</title>
+<style>
+* { box-sizing: border-box; }
+body { margin: 0; min-height: 100vh; background: linear-gradient(160deg, #7f9cc0, #b7a9c4 60%, #d8b9ac); font: 15px/1.5 "Segoe UI Variable Text", "Segoe UI", "Microsoft JhengHei UI", sans-serif; font-variant-numeric: tabular-nums; }
+button, input { font: inherit; color: inherit; } button { cursor: pointer; background: none; border: 0; padding: 0; text-align: left; }
+svg { display: block; } h2, h3 { margin: 0; }
+.pick { position: fixed; z-index: 20; left: 50%; bottom: 12px; transform: translateX(-50%); display: grid; gap: 5px; padding: 8px; border-radius: 12px; background: #14181d; color: #dfe4ea; box-shadow: 0 10px 30px rgb(0 0 0/.35); white-space: nowrap; }
+.pick div { display: flex; gap: 4px; justify-content: center; } .pick .row { gap: 20px; }
+.pick button { height: 30px; padding: 0 11px; border-radius: 7px; font-weight: 600; font-size: 14px; } .pick button:hover { background: #29313a; } .pick button.on { background: #e8edf3; color: #14181d; }
+.say { margin: 0; padding: 14px 20px 0; text-align: center; color: #10151b; font-size: 16px; font-weight: 600; }
+.stage { padding: 14px 16px 150px; display: flex; justify-content: safe center; overflow-x: auto; }
+
+.w { flex: none; width: 1000px; height: 660px; display: flex; overflow: hidden; border-radius: 14px; background: var(--bg); color: var(--ink); box-shadow: 0 0 0 1px var(--edge), 0 24px 60px rgb(0 0 0/.35); }
+.w :focus-visible { outline: 2px solid var(--ac); outline-offset: 1px; }
+.w ::-webkit-scrollbar { width: 10px; } .w ::-webkit-scrollbar-thumb { background: var(--rule2); border: 3px solid transparent; background-clip: content-box; border-radius: 9px; }
+.scr { overflow-y: auto; min-height: 0; } .sp { flex: 1; min-width: 0; } .ell { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nav { flex: none; display: flex; flex-direction: column; } .nav button { display: flex; align-items: center; width: 100%; }
+.pane { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.dot { flex: none; width: 9px; height: 9px; border-radius: 50%; background: var(--st); }
+.run { --st: var(--ok); } .wait, .need { --st: var(--bad); } .off { --st: var(--rule2); }
+.btn { flex: none; height: 32px; padding: 0 14px; font-weight: 600; font-size: 14px; white-space: nowrap; text-align: center; } .btn:active { transform: translateY(1px); }
+.in { width: 100%; min-width: 0; height: 32px; padding: 0 10px; border: 0; outline: none; background: var(--field); border-radius: var(--ri); } .in::placeholder { color: var(--sub); opacity: .75; } .in.num { width: 70px; text-align: right; }
+.sw { flex: none; width: 42px; height: 24px; position: relative; border-radius: 99px; background: var(--rule2); transition: background .15s; } .sw::after { content: ""; position: absolute; left: 2px; top: 2px; width: 20px; height: 20px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgb(0 0 0/.3); transition: transform .15s; } .sw.on { background: var(--swon); } .sw.on::after { transform: translateX(18px); }
+.c { display: flex; align-items: center; gap: 8px; min-width: 0; justify-content: flex-end; } .lab { font-weight: 600; } .hint, .sub { font-size: 13px; color: var(--sub); line-height: 1.4; }
+.lk { flex: none; white-space: nowrap; font-size: 13.5px; font-weight: 600; color: var(--ac); width: auto; } .lk:hover { text-decoration: underline; } .lk.del { color: var(--bad); }
+.f, .r { display: grid; grid-template-columns: 1fr 270px; gap: 2px 16px; align-items: center; padding: 9px 14px; } .f + .f, .r + .r { border-top: 1px solid var(--rule); }
+.msg { grid-column: 2; font-size: 13px; font-weight: 600; color: var(--bad); } .msg:empty { display: none; } .new { margin-left: 6px; font-size: 12px; font-weight: 700; color: var(--ac); }
+.ln { display: grid; grid-template-columns: 58px 1fr; padding: 6px 14px; } .ln span { color: var(--sub); } .ln.e { color: var(--bad); } .ln.who { grid-template-columns: 58px 110px 1fr; }
+.save { flex: none; display: flex; align-items: center; gap: 8px; padding: 10px 20px; border-top: 1px solid var(--rule); background: var(--card); } .save[hidden] { display: none; }
+.drop { margin: auto; display: grid; gap: 12px; justify-items: center; padding: 50px 60px; border: 2px dashed var(--rule2); border-radius: 16px; }
+.alert { display: flex; align-items: center; gap: 12px; padding: 11px 14px; border-radius: var(--rc); background: var(--badbg); } .alert b { display: block; }
+.big { display: flex; align-items: center; gap: 14px; }
+.stat { display: grid; grid-template-columns: repeat(3, 1fr); } .stat > div { padding: 10px 14px; } .stat b { display: block; font-size: 20px; line-height: 1.3; }
+
+/* Kuze manager family. Light steps are wider than the manager's so each layer reads on its own. */
+.kz { --top: hsl(213 46% 66%); --topink: hsl(213 70% 11%); --bg: hsl(213 52% 89%); --card: #fff; --head: hsl(213 62% 94%); --ink: hsl(213 60% 13%); --sub: hsl(213 28% 33%); --rule: hsl(213 38% 85%); --rule2: hsl(213 28% 62%); --edge: hsl(213 40% 45%); --ac: hsl(213 62% 38%); --onac: #fff; --ok: #14793b; --bad: #bf1d1d; --badbg: #fbdcd9; --swon: var(--ac); --field: hsl(213 60% 97%); --btn: #fff; --hov: hsl(213 46% 60%/.18); --ri: 8px; --rc: 14px; font-family: "Microsoft JhengHei UI", sans-serif;
+  --nb: hsl(213 46% 77%); --ni: hsl(213 70% 11%); --ns: hsl(213 45% 24%); --nc: hsl(213 52% 86%); --nr: hsl(213 34% 56%); --nok: #0a5226; --nbad: #930f0f; --noff: hsl(213 20% 46%); --nac: hsl(213 62% 34%); }
+.kz.mx { --top: #0f1a2b; --topink: #eef3fb; --nb: #1a2a42; --ni: #f1f5fc; --ns: #b3c2d9; --nc: #263a58; --nr: #46608a; --nok: #35d163; --nbad: #ff7a70; --noff: #71839e; --nac: #a6c6ee; }
+.kz.dk { --top: #070b12; --topink: rgb(232 238 250/.95); --bg: #18212f; --card: #253043; --head: #2c384d; --ink: rgb(232 238 250/.95); --sub: rgb(232 238 250/.7); --rule: rgb(170 195 235/.13); --rule2: rgb(170 195 235/.3); --edge: rgb(170 195 235/.3); --ac: #a6c6ee; --onac: #0b121f; --ok: #30d158; --bad: #ff7a70; --badbg: #4a2730; --field: rgb(160 190 230/.08); --btn: #303c52; --hov: rgb(160 190 230/.09);
+  --nb: #0d131d; --ni: #f1f5fc; --ns: #a9b6ca; --nc: #1a2434; --nr: #35445d; --nok: #30d158; --nbad: #ff7a70; --noff: #66758c; --nac: #a6c6ee; }
+.kz.w { flex-direction: column; } .kz .tb { flex: none; height: 44px; display: flex; align-items: center; padding: 0 8px 0 16px; background: var(--top); color: var(--topink); font-weight: 600; } .kz .ib { width: 38px; height: 30px; display: grid; place-items: center; border-radius: 7px; } .kz .ib:hover { background: var(--hov); } .kz .ib svg { width: 16px; }
+.kz .body { flex: 1; min-height: 0; display: flex; } .tile { flex: none; display: grid; place-items: center; font-weight: 700; color: #fff; background: linear-gradient(rgb(255 255 255/.18), transparent) var(--hue); }
+/* one nav shell, five item designs */
+.kz .nav { background: var(--nb); color: var(--ni); padding: 12px; gap: 6px; border-right: 1px solid var(--nr); } .nav .run { --st: var(--nok); } .nav .wait, .nav .need { --st: var(--nbad); } .nav .off { --st: var(--noff); }
+.nav .bots { flex: 0 1 auto; display: flex; flex-direction: column; gap: 6px; } .nav .bots > * { flex: none; } .nav small { display: block; font-size: 13px; line-height: 1.35; color: var(--ns); font-weight: 400; } .nav .wait small, .nav .need small { color: var(--nbad); font-weight: 600; } .nav svg { width: 18px; flex: none; }
+.nav .foot { gap: 10px; height: 38px; padding: 0 12px; border-radius: 9px; font-weight: 600; color: var(--ns); flex: none; } .nav .foot:hover { background: var(--hov); color: var(--ni); } .nav .foot.on { background: var(--card); color: var(--ink); }
+.nav b { font-size: 16px; font-weight: 700; display: block; }
+/* 1 folder tabs: the chosen one runs into the page */
+.n1 .nav { width: 228px; padding-right: 0; } .n1 .it { gap: 11px; min-height: 48px; padding: 0 12px; border-radius: 11px 0 0 11px; } .n1 .it:hover { background: var(--hov); } .n1 .it.on { background: var(--bg); color: var(--ink); box-shadow: inset 4px 0 0 var(--ac); } .n1 .it.on .dot { background: var(--st2); } .n1 .foot { margin-right: 12px; } .n1 .nav { border-right: 0; } .n1 .bots { scrollbar-width: none; }
+.run { --st2: var(--ok); } .wait, .need { --st2: var(--bad); } .off { --st2: var(--rule2); }
+/* 2 switch cards */
+.n2 .nav { width: 264px; } .n2 .it { display: flex; align-items: center; gap: 10px; padding: 0 12px 0 0; border-radius: 12px; border: 1px solid var(--nr); background: var(--nc); } .n2 .it > button:first-child { flex: 1; min-width: 0; gap: 11px; padding: 10px 0 10px 11px; } .n2 .it .tile { width: 36px; height: 36px; border-radius: 10px; font-size: 16px; } .n2 .it:hover { border-color: var(--nac); } .n2 .it.on { background: var(--card); color: var(--ink); border-color: var(--nac); box-shadow: 0 0 0 1px var(--nac); } .n2 .it.on small { color: var(--sub); } .n2 .it.wait.on small, .n2 .it.need.on small { color: var(--bad); } .n2 .nav .sw { width: 42px; background: var(--noff); } .n2 .nav .sw.on { background: var(--nok); }
+/* 3 grouped by what needs you */
+.n3 .nav { width: 228px; } .n3 .cap { display: flex; align-items: center; gap: 8px; padding: 10px 8px 2px; font-size: 13.5px; font-weight: 700; color: var(--st); } .n3 .cap:first-child { padding-top: 0; } .n3 .cap::after { content: ""; flex: 1; height: 1px; background: var(--nr); } .n3 .it { min-height: 42px; padding: 5px 12px; border-radius: 9px; background: var(--nc); } .n3 .it.on { background: var(--nac); color: var(--card); } .n3.dk .it.on, .n3.mx .it.on { color: #0b121f; } .n3 .it.on small { color: inherit !important; } .n3 .it:hover:not(.on) { box-shadow: inset 0 0 0 1px var(--nac); }
+/* 4 icon rail */
+.n4 .nav { width: 104px; align-items: center; } .n4 .it, .n4 .nav .foot { width: 84px; height: auto; padding: 7px 4px; flex-direction: column; gap: 5px; border-radius: 13px; font-size: 13px; font-weight: 600; text-align: center; } .n4 .it > span:not(.pic) { width: 100%; line-height: 1.3; } .n4 .it .pic { position: relative; } .n4 .it .tile { width: 46px; height: 46px; border-radius: 13px; font-size: 20px; } .n4 .it .dot { position: absolute; right: -5px; bottom: -5px; width: 17px; height: 17px; border: 3px solid var(--nb); } .n4 .it:hover { background: var(--hov); } .n4 .it.on { background: var(--card); color: var(--ink); } .n4 .it.on .dot { border-color: var(--card); background: var(--st2); }
+/* 5 last 24 hours */
+.n5 .nav { width: 252px; padding: 0; gap: 0; } .n5 .bots { gap: 0; } .n5 .it { display: grid; grid-template-columns: 1fr auto; gap: 1px 10px; padding: 12px 16px 13px; border-bottom: 1px solid var(--nr); } .n5 .it:hover { background: var(--hov); } .n5 .it.on { background: var(--card); color: var(--ink); } .n5 .it.on small { color: var(--sub); } .n5 .it.wait.on small, .n5 .it.need.on small { color: var(--bad); } .n5 .it .strip { grid-column: 1/3; margin-top: 6px; height: 7px; background: var(--noff); } .n5 .it .strip i { background: var(--nok); } .n5 .it .strip i.x { background: var(--nbad); } .n5 .it.on .strip i { background: var(--ok); } .n5 .it.on .strip i.x { background: var(--bad); } .n5 .nav .foot { width: auto; margin: 0 10px 8px; } .n5 .nav .foot.first { margin-top: 8px; }
+.kz .btn { border-radius: 8px; background: var(--btn); border: 1px solid var(--rule2); } .kz .btn:hover { background: var(--card); border-color: var(--ac); } .kz .btn.p { background: var(--ac); color: var(--onac); border-color: transparent; }
+.kz .card { flex: none; background: var(--card); border: 1px solid var(--edge); border-radius: 14px; overflow: hidden; } .kz .ch { height: 46px; display: flex; align-items: center; gap: 9px; padding: 0 14px; border-bottom: 1px solid var(--rule); background: var(--head); font-size: 16px; font-weight: 700; } .kz .ch::before { content: ""; width: 4px; height: 1.2em; border-radius: 2px; background: var(--ac); }
+.kz .in { box-shadow: inset 0 0 0 1px var(--rule2); } .kz .in:focus { box-shadow: inset 0 0 0 2px var(--ac); }
+.kz .pg { flex: 1; padding: 14px; display: flex; flex-direction: column; gap: 12px; } .kz .who { font-weight: 700; color: var(--ink); }
+.k1 .cols { flex: 1; min-height: 0; display: grid; } .k1 .cols .card { display: flex; flex-direction: column; min-height: 0; } .k1 .pg { min-height: 0; }
+.strip { position: relative; border-radius: 9px; overflow: hidden; } .strip i { position: absolute; top: 0; bottom: 0; }
+.stage { position: relative; min-height: 800px; align-items: flex-start; }
+.w.sub-w { position: absolute; width: 520px; height: auto; max-height: 640px; box-shadow: 0 0 0 1px var(--edge), 0 30px 70px rgb(0 0 0/.5); }
+.sub-w .tb { cursor: grab; touch-action: none; user-select: none; } .sub-w .wb { padding: 14px; } .sub-w .f, .sub-w .r { grid-template-columns: 1fr 226px; } .sub-w .drop { padding: 34px 30px; } .sub-w .save.hey { background: var(--badbg); }
+.kz .btn.rm { color: var(--bad); border-color: var(--bad); } .kz .btn.rm:hover { background: var(--badbg); border-color: var(--bad); } .kz .btn.rm.go { background: var(--bad); color: var(--card); } .kz .btn:disabled { opacity: .5; cursor: default; background: var(--btn); color: var(--ink); border-color: var(--rule2); } .kz .btn:disabled:active { transform: none; }
+.save { padding: 12px 14px; } .save .said { flex: 1; min-width: 0; text-align: right; font-size: 14px; color: var(--sub); } .save.hey .said { color: var(--bad); font-weight: 700; } .save.ask { background: var(--badbg); } .save.ask .said { text-align: left; color: var(--ink); }
+/* settings window for bots with many settings */
+.sub-w.big1 { width: 780px; height: 590px; } .sub-w.big2 { width: 580px; height: 620px; } .sub-w.big3 { width: 930px; height: 620px; } .sub-w[class*=big] .wb { flex: 1; padding: 0 14px 14px; }
+.tools { flex: none; display: flex; align-items: center; gap: 10px; padding: 12px 14px; } .tools .in { flex: 1; height: 34px; background: var(--card); } .tools .btn.on { background: var(--bad); color: var(--card); border-color: transparent; }
+.sub-w .mid { flex: 1; min-height: 0; display: flex; } .cats { flex: none; width: 188px; padding: 0 0 12px 14px; display: flex; flex-direction: column; gap: 4px; } .cats button { flex: none; display: flex; align-items: center; gap: 8px; height: 38px; padding: 0 12px; border-radius: 9px; font-weight: 600; color: var(--sub); } .cats button:hover { background: var(--hov); } .cats .on { background: var(--ac); color: var(--onac); } .cats .on:hover { background: var(--ac); }
+.cnt { font-size: 13px; font-weight: 600; opacity: .8; } .need-n { flex: none; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 99px; display: grid; place-items: center; font-size: 12.5px; font-weight: 700; background: var(--bad); color: var(--card); }
+.g { margin-bottom: 12px; } .g[hidden], .f[hidden] { display: none; } .big1 .f { grid-template-columns: 1fr 240px; }
+.big2 .g { margin-bottom: 8px; } .big2 .gh { width: 100%; height: 50px; display: flex; align-items: center; gap: 9px; padding: 0 14px; background: var(--head); font-size: 16px; font-weight: 700; } .big2 .gh .cnt { flex: 1; min-width: 0; text-align: right; font-weight: 400; } .big2 .gh svg { width: 16px; transition: transform .15s; } .big2 .open .gh svg { transform: rotate(90deg); } .big2 .g:not(.open) .gb { display: none; }
+.chips { flex: none; display: flex; flex-wrap: wrap; gap: 6px; padding: 0 14px 12px; } .chips button { display: flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border-radius: 8px; background: var(--card); border: 1px solid var(--rule2); font-weight: 600; font-size: 14px; } .chips button:hover { border-color: var(--ac); }
+.big3 .gb { display: grid; grid-template-columns: 1fr 1fr; } .big3 .f { grid-template-columns: 1fr 176px; border-top: 1px solid var(--rule); } .big3 .f.t-text, .big3 .f.t-secret, .big3 .f.t-id, .big3 .f.t-choice { grid-template-columns: 1fr; align-content: start; } .big3 .f .c { min-height: 32px; } .big3 .t-text .c, .big3 .t-secret .c, .big3 .t-id .c, .big3 .t-choice .c { justify-content: flex-start; } .big3 .msg { grid-column: 1/-1; } .big3 .hint { display: none; }
+.opt { display: flex; gap: 4px; flex-wrap: wrap; justify-content: flex-end; } .opt button { height: 32px; padding: 0 11px; border-radius: 8px; border: 1px solid var(--rule2); background: var(--btn); font-size: 14px; font-weight: 600; } .opt .on { background: var(--ac); color: var(--onac); border-color: transparent; }
+.none { padding: 40px; text-align: center; color: var(--sub); }
+.kz .ch .btn.on { background: var(--ac); color: var(--onac); border-color: transparent; } .n1 .it small { flex: none; }
+/* ==== v5 finish: one frame, one inset page, colour comes from the bot itself ==== */
+body { background: radial-gradient(90% 70% at 15% 0%, #dfe8f4, transparent 70%), radial-gradient(80% 80% at 100% 100%, #cbb9d6, transparent 70%), #a9bcd4; }
+.pick { position: static; transform: none; margin: 14px auto 0; width: max-content; box-shadow: none; background: rgb(20 26 36/.88); } .say { padding-top: 10px; font-weight: 400; } .stage { padding-bottom: 60px; min-height: 760px; }
+.kz { --top: hsl(214 42% 79%); --topink: hsl(216 55% 14%); --nb: var(--top); --bg: hsl(213 54% 94%); --head: #fff; --ink: hsl(218 45% 13%); --sub: hsl(216 18% 38%); --rule: hsl(214 34% 90%); --rule2: hsl(214 24% 70%); --edge: hsl(214 30% 55%/.55); --field: hsl(213 50% 96%); --ac: hsl(216 58% 38%); --ni: hsl(218 50% 13%); --ns: hsl(216 30% 28%); --nc: hsl(213 52% 87%); --nr: hsl(214 30% 66%); --nac: hsl(216 58% 36%); --lift: 0 1px 2px hsl(216 40% 30%/.1), 0 8px 24px hsl(216 45% 30%/.1); --wash: 24%; }
+.kz.mx { --top: #17253b; --nb: #17253b; --topink: #eef3fb; --ni: #f1f5fc; --ns: #aebdd4; --nc: #22344f; --nr: #3b5274; --nac: #a6c6ee; }
+.kz.dk { --top: #0c121c; --nb: #0c121c; --topink: rgb(236 241 250/.95); --bg: #161e2b; --card: #202a3a; --head: transparent; --ink: rgb(236 241 250/.96); --sub: #a7b2c4; --rule: rgb(170 195 235/.1); --rule2: rgb(170 195 235/.26); --edge: rgb(170 195 235/.2); --field: rgb(160 190 230/.08); --ac: #a6c6ee; --ni: #f1f5fc; --ns: #a4b1c6; --nc: #172130; --nr: #2b3950; --nac: #a6c6ee; --lift: 0 1px 2px rgb(0 0 0/.3), 0 10px 28px rgb(0 0 0/.24); --wash: 30%; }
+.hero, .n2 .it { --tint: color-mix(in srgb, var(--hue) var(--wash), var(--card)); }
+.kz.w { border-radius: 14px; } .kz .tb { height: 46px; } .kz .nav { border-right: 0; padding-top: 4px; }
+.kz .pane { background: var(--bg); border-radius: 18px 0 0 0; } .n1 .pane { border-radius: 0; }
+.kz .pg { padding: 18px 20px 20px; gap: 16px; }
+.kz .card { border: 0; box-shadow: var(--lift); border-radius: 16px; } .kz .ch { height: 50px; padding: 0 12px 0 18px; border-bottom: 0; } .kz .g .ch { height: 46px; } .kz .ch::before { background: var(--hue, var(--ac)); }
+.kz .btn { height: 34px; border-radius: 10px; border-color: transparent; background: var(--bg); transition: background .15s, transform .1s; } .kz .btn:hover { background: var(--rule); border-color: transparent; } .kz .btn.p { background: var(--ac); } .kz .btn.p:hover { background: color-mix(in srgb, var(--ac) 86%, #fff); } .kz .btn.rm { border-color: color-mix(in srgb, var(--bad) 55%, transparent); background: none; } .kz .btn.rm.go { background: var(--bad); } .kz .btn:disabled { background: var(--bg); border-color: transparent; }
+.kz .ib { transition: background .15s; }
+
+.hero { flex: none; padding: 20px 20px 16px 22px; border-radius: 18px; background: radial-gradient(130% 190% at 0% 0%, var(--tint), var(--card) 68%); box-shadow: var(--lift); }
+.hero .top { display: flex; align-items: center; gap: 16px; } .hero h1 { margin: 0; font-size: 27px; line-height: 1.25; font-weight: 700; letter-spacing: -.01em; } .hero .now { display: flex; align-items: center; gap: 8px; color: var(--sub); } .hero .now b { color: var(--st); } .hero .btn:not(.p) { background: color-mix(in srgb, var(--card) 70%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 14%, transparent); } .hero .btn:not(.p):hover { background: var(--card); }
+.hero .strip { height: 10px; margin-top: 20px; background: color-mix(in srgb, var(--ink) 12%, transparent); } .hero .strip i { background: var(--ok); } .hero .strip i.x { background: var(--bad); } .hrs { display: flex; justify-content: space-between; margin-top: 6px; font-size: 12.5px; color: var(--sub); }
+.tile { border-radius: 28%; background: linear-gradient(160deg, color-mix(in srgb, var(--hue) 78%, #fff), var(--hue) 60%, color-mix(in srgb, var(--hue) 84%, #10182a)); box-shadow: inset 0 1px 0 rgb(255 255 255/.35), 0 3px 8px color-mix(in srgb, var(--hue) 35%, transparent); } .kz .tile svg { width: 56%; color: #fff; } .tile.l { width: 60px; height: 60px; border-radius: 17px; font-size: 26px; }
+
+.ln { position: relative; grid-template-columns: 50px 26px 1fr; padding: 6px 18px; } .ln.who { grid-template-columns: 50px 26px 110px 1fr; } .ln > span { font-size: 14px; } .ln > i { position: relative; justify-self: center; width: 7px; height: 7px; margin-top: 8px; border-radius: 50%; background: var(--rule2); } .ln > i::after { content: ""; position: absolute; left: 3px; top: 11px; width: 1px; height: 24px; background: var(--rule); } .ln:last-child > i::after { display: none; } .ln.e > i { background: var(--bad); } .ln.sys { color: var(--sub); } .ln code { font: 600 14px "Cascadia Mono", Consolas, monospace; color: var(--ac); }
+.kz .alert { padding: 13px 14px 13px 18px; border-radius: 14px; } .kz .alert .btn { background: var(--card); }
+.save { background: var(--card); border-top: 0; box-shadow: 0 -1px 0 var(--rule); padding: 13px 16px; } .sub-w .wb { padding: 14px 16px; } .sub-w[class*=big] .wb { padding: 0 16px 16px; } .tools { padding: 0 16px 14px; } .kz .in { box-shadow: inset 0 0 0 1px var(--rule2); border-radius: 9px; } .kz.sub-w { background: var(--bg); } .kz.sub-w .tb { background: none; color: var(--ink); height: 54px; padding: 0 10px 0 16px; gap: 11px; font-size: 16px; font-weight: 700; } .sub-w .tb .tile { width: 28px; height: 28px; } .sub-w .cats button { border-radius: 10px; }
+.big2 .gh { background: none; } .f { padding: 11px 18px; } .chips button { border-color: transparent; box-shadow: var(--lift); }
+
+.nav .foot { border-radius: 10px; } .nav .foot.on { background: var(--card); box-shadow: var(--lift); }
+.n2 .bots { gap: 8px; padding: 2px; margin: -2px; } .n2 .it { border: 0; border-radius: 14px; transition: background .15s, transform .15s; } .n2 .it:hover:not(.on) { background: color-mix(in srgb, var(--nc) 70%, var(--card)); } .n2 .it.on { box-shadow: var(--lift); background: linear-gradient(100deg, var(--tint), var(--card) 75%); } .n2 .it .tile { width: 38px; height: 38px; }
+.n1 .it.on { box-shadow: none; } .n1 .it .tile { width: 26px; height: 26px; font-size: 13px; } .n3 .it { border-radius: 11px; } .n4 .it.on { box-shadow: var(--lift); } .n5 .nav .it { width: auto; } .n5 .bots { overflow-x: hidden; } .n5 .it { border-bottom: 0; margin: 0 10px 4px; border-radius: 13px; padding: 11px 13px 12px; } .n5 .it.on { box-shadow: var(--lift); } .n5 .it .strip { background: color-mix(in srgb, var(--ni) 20%, transparent); }
+@media (prefers-reduced-motion: no-preference) { .fresh .hero, .fresh .cols { animation: rise .28s cubic-bezier(.2,.8,.3,1) both; } .fresh .cols { animation-delay: .05s; } .pop { animation: pop .2s cubic-bezier(.2,.8,.3,1) both; } @keyframes rise { from { opacity: 0; transform: translateY(8px); } } @keyframes pop { from { opacity: 0; transform: scale(.97); } } }
+/* ==== v6: quiet. One blue, red only for trouble, no icons ==== */
+body { background: #c3cad3; }
+.kz { --top: hsl(214 20% 70%); --nb: hsl(214 22% 84%); --bg: hsl(214 26% 94%); --card: #fff; --ink: hsl(216 28% 15%); --topink: var(--ink); --sub: hsl(215 12% 40%); --rule: hsl(214 20% 90%); --rule2: hsl(214 14% 72%); --edge: hsl(214 14% 60%/.5); --field: hsl(214 26% 97%); --ac: hsl(214 42% 38%); --ok: var(--ink); --ni: var(--ink); --ns: hsl(215 16% 34%); --nc: transparent; --nr: hsl(214 16% 71%); --nok: var(--ac); --noff: hsl(214 10% 58%); --nac: var(--ac); --bad: #b3261e; --nbad: #9b1c15; --badbg: #f8e7e5; --swon: var(--ac); --lift: 0 1px 2px hsl(216 25% 25%/.1); }
+.kz.mx { --top: #131a24; --nb: #2a3546; --topink: #edf1f6; --ni: #edf1f6; --ns: #aab4c2; --nc: transparent; --nr: #3d4959; --nok: #9db9da; --noff: #67758a; --nac: #9db9da; --nbad: #ff8f86; }
+.kz.dk { --top: #0a0d12; --nb: #161c25; --bg: #1e2631; --card: #2a3441; --ink: #e8ecf2; --topink: #e8ecf2; --sub: #a3adba; --rule: rgb(180 195 215/.1); --rule2: rgb(180 195 215/.25); --edge: rgb(180 195 215/.18); --field: rgb(180 195 215/.07); --ac: #9db9da; --onac: #111822; --ok: var(--ink); --ni: #e8ecf2; --ns: #a3adba; --nc: transparent; --nr: #2e3846; --nok: #9db9da; --noff: #5b6778; --nac: #9db9da; --bad: #ff8f86; --nbad: #ff8f86; --badbg: #3b2a2d; --lift: none; }
+.kz .ch::before { background: var(--ac); }
+.hero { background: var(--card); padding: 20px 22px 16px; border-radius: 16px; } .hero h1 { font-size: 28px; } .hero .now b { color: var(--ink); } .hero .wait b, .wait .hero .now b, .need .hero .now b { color: var(--bad); } .hero .btn:not(.p) { background: var(--bg); box-shadow: none; } .hero .btn:not(.p):hover { background: var(--rule); }
+.hero .now .dot { background: var(--ac); } .wait .hero .now .dot, .need .hero .now .dot { background: var(--bad); } .off .hero .now .dot { background: var(--rule2); }
+.hero .strip { height: 6px; background: var(--rule); } .hero .strip i { background: color-mix(in srgb, var(--ac) 62%, var(--card)); } .hero .strip i.x { background: var(--bad); }
+.ln { grid-template-columns: 58px 1fr; } .ln.who { grid-template-columns: 58px 120px 1fr; } .ln > i { display: none; } .ln code { font: inherit; font-weight: 600; color: inherit; }
+.nav .foot { padding: 0 14px; } .n1 .nav .run { --st: var(--nac); }
+.n1 .it { padding: 0 14px 0 16px; } .n1 .it.on { box-shadow: inset 3px 0 0 var(--ac); } .n1 .it.on small, .n3 .it.on small { color: var(--sub); } .n1 .it.wait.on small, .n1 .it.need.on small { color: var(--bad); } .n1 .it.on .dot { background: var(--ac); } .n1 .it.wait.on .dot, .n1 .it.need.on .dot { background: var(--bad); }
+.n2 .bots { gap: 2px; } .n2 .nav { width: 248px; } .n2 .it { background: none; border-radius: 12px; } .n2 .it > button:first-child { padding: 10px 0 10px 14px; } .n2 .it:hover:not(.on) { background: var(--hov); } .n2 .it.on { background: var(--card); } .n2 .nav .sw { width: 38px; height: 22px; } .n2 .nav .sw::after { width: 18px; height: 18px; } .n2 .nav .sw.on::after { transform: translateX(16px); } .n2 .it.on .sw.on { background: var(--ac); }
+.n3 .it, .n3.mx .it, .n3.dk .it { background: none; padding: 5px 14px; } .n3 .bots { gap: 2px; } .n3 .cap { color: var(--ns); padding: 14px 14px 4px; } .n3 .cap.wait { color: var(--nbad); } .n3 .it:hover:not(.on) { box-shadow: none; background: var(--hov); } .n3 .it.on, .n3.mx .it.on, .n3.dk .it.on { background: var(--card); color: var(--ink); } .n3 .it.wait.on small, .n3 .it.need.on small { color: var(--bad) !important; }
+.n5 .it .strip { height: 4px; } .n5 .it .strip i, .n5 .it.on .strip i { background: color-mix(in srgb, var(--nok) 70%, transparent); } .n5 .it.on .strip i { background: color-mix(in srgb, var(--ac) 62%, var(--card)); }
+.kz .nav { padding-top: 12px; } .n5 .nav { padding-top: 10px; } .kz.sub-w .tb { padding-left: 20px; height: 46px; background: var(--top); color: var(--topink); } .sub-w .wb, .sub-w .tools { padding-top: 14px; } .sub-w[class*=big] .wb { padding-top: 0; }
+/* ==== v7: dark only, values from the manager's subscription dark palette (s-1, s-3, s-4, s-6) ==== */
+body { background: #3a4254; } .say { color: #dfe4ee; }
+.kz.dk { --top: #0f1623; --nb: #182132; --bg: #1d273b; --card: #2a3651; --ink: #e4e8f2; --topink: #f6f8fc; --sub: #aab1c3; --rule: rgb(255 255 255/.09); --rule2: rgb(255 255 255/.2); --edge: rgb(255 255 255/.14); --field: rgb(255 255 255/.05); --hov: rgb(255 255 255/.05); --ac: #86b8ff; --onac: #12151d; --swon: #86b8ff; --ni: #e4e8f2; --ns: #aab1c3; --nr: rgb(255 255 255/.12); --nok: #86b8ff; --noff: rgb(255 255 255/.2); --nac: #86b8ff; --bad: #ff8a80; --nbad: #ff8a80; --badbg: #43303f; --lift: inset 0 1px 0 rgb(255 255 255/.04), 0 6px 18px rgb(0 0 0/.2); }
+.kz.dk .btn:not(.p):not(.rm) { background: rgb(255 255 255/.08); } .kz.dk .btn:not(.p):not(.rm):hover:not(:disabled) { background: rgb(255 255 255/.14); } .kz.dk .btn.on { background: var(--ac); color: var(--onac); } .kz.dk .btn.p:disabled { background: rgb(255 255 255/.08); }
+.n2 .cap { display: flex; align-items: baseline; gap: 7px; padding: 14px 14px 4px; font-size: 13.5px; font-weight: 700; color: var(--ns); } .n2 .cap:first-child { padding-top: 2px; } .n2 .cap.wait { color: var(--nbad); } .n2 .cap span { font-weight: 400; }
+.n2 .it.off:not(.on) b { color: var(--ns); }
+</style>
+</head>
+<body>
+<div class="pick"><div id="pW"></div><div class="row"><div id="pS"></div></div></div>
+<p class="say" id="say"></p>
+<div class="stage" id="root"></div>
+
+<script>
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+const TOKEN = (value) => ({ label: "Discord token", type: "secret", required: true, hint: "在 Developer Portal 取得", value });
+const VOICE = (a, b) => [TOKEN(a ? "sample-token-value" : ""), { label: "觸發頻道", type: "id", required: true, hint: "進入後就開一個新頻道", value: a }, { label: "建立在哪個類別", type: "id", required: true, hint: "新頻道放在這個類別底下", value: b }];
+const LIMIT = { label: "預設人數上限", type: "number", unit: "人", max: 99, hint: "0 代表不限人數", value: "0" };
+const ALERT = { label: "紀錄頻道", type: "id", required: true, hint: "開關頻道時在這裡留言", value: "" };
+const V = ["1071376637800763412", "1071401654068461578"];
+const S = { d: "1", scene: "normal", sel: 0, tab: "log", bots: [] };
+const state = (b) => JSON.stringify([b.vars.map((v) => v.value), b.auto, b.title ?? b.name, b.exe ?? "", b.args ?? ""]);
+const snap = (b) => { b.name = (b.title ?? b.name).trim() || b.name; b.title = b.name; b.saved = state(b); };
+const dirty = (b) => state(b) !== b.saved;
+function reset() {
+  S.tab = "log"; S.sel = 0;
+  S.bots = [
+    { name: "Xense Bot", hue: "#2f7de1", st: "run", up: "1 天 2 時", n: 0, auto: true, vars: [TOKEN("sample-token-value")], day: [[0, 100]], log: [["08:12", "/machine_report 由 小夜 使用"], ["09:40", "/filter 由 阿凱 使用"], ["11:06", "連線慢了 1200 ms", "e"], ["13:55", "/quick_report 由 小夜 使用"], ["14:02", "/filter 由 小夜 使用"]] },
+    { name: "臨時語音", hue: "#1f9d78", st: "run", up: "3 時 12 分", n: 1, auto: true, vars: VOICE(...V), day: [[0, 74], [74, 75.5, 1], [75.5, 100]], log: [["10:48", "程序結束（代碼 1）", "e"], ["10:50", "已自動重開", "sys"], ["10:50", "Bot Ready"], ["12:31", "開了「小夜的房間」"], ["13:20", "關了「小夜的房間」"]] },
+    { name: "音樂 bot", hue: "#e08a1e", st: "wait", up: "", n: 4, auto: false, vars: [TOKEN("wrong")], day: [[8, 90], [90, 100, 1]], log: [["13:58", "已啟動", "sys"], ["13:58", "Invalid token", "e"], ["13:58", "程序結束（代碼 1）", "e"], ["14:01", "已自動重開", "sys"], ["14:01", "Invalid token", "e"]] },
+  ];
+  if (S.scene === "fail") S.sel = 2;
+  if (S.scene === "update") { S.sel = 1; S.tab = "vars"; S.bots[1].vars.push({ ...LIMIT, isNew: 1 }, { ...ALERT, isNew: 1 }); }
+  if (S.scene === "add") S.sel = -1;
+  S.bots.forEach(snap);
+}
+function problem(v) {
+  if (!v.value) return v.required ? "還沒填" : "";
+  if (v.type === "id" && !/^\d{17,20}$/.test(v.value)) return "要貼頻道連結，或 17 到 20 位數字的 ID";
+  if (v.type === "number" && !(/^\d+$/.test(v.value) && +v.value <= v.max)) return `要填 0 到 ${v.max} 的整數`;
+  return "";
+}
+const miss = (b) => b.vars.filter(problem).length;
+const cls = (b) => (miss(b) && b.st !== "run" ? "need" : b.st);
+const word = (b) => ({ run: miss(b) ? `執行中，有 ${miss(b)} 項新設定要填` : "執行中", wait: "24 秒後自動重開", off: "已停止", need: `還缺 ${miss(b)} 項設定` })[cls(b)];
+const live = (b) => b.st === "run" || b.st === "wait";
+const field = (v, i) => {
+  const p = problem(v), secret = v.type === "secret";
+  const c = v.type === "toggle" ? `<button class="sw ${on(v.value)}" role="switch" aria-checked="${!!v.value}" aria-label="${esc(v.label)}" data-do="${i == null ? "auto" : "tog"}" data-i="${i}"></button>`
+    : v.type === "choice" ? `<div class="opt">${v.options.map((o) => `<button class="${on(o === v.value)}" aria-pressed="${o === v.value}" data-do="opt" data-i="${i}" data-v="${o}">${o}</button>`).join("")}</div>`
+    : `<input class="in ${v.type === "number" ? "num" : ""}" data-i="${i}" type="${secret && !v.show ? "password" : "text"}" value="${esc(v.value)}" placeholder="${v.type === "id" ? "貼上 ID 或頻道連結" : secret ? "貼上 token" : ""}" aria-label="${esc(v.label)}" autocomplete="off" spellcheck="false">${secret ? `<button class="lk" data-do="show" data-i="${i}">${v.show ? "隱藏" : "顯示"}</button>` : ""}${v.unit ? `<span>${v.unit}</span>` : ""}`;
+  return `<div class="f t-${v.type} ${p ? "bad" : ""}" data-t="${esc((v.label + v.hint).toLowerCase())}"><div><div class="lab">${esc(v.label)}${v.isNew ? '<span class="new">新增</span>' : ""}</div><div class="hint">${esc(v.hint)}</div></div><div class="c">${c}</div><div class="msg">${p}</div></div>`;
+};
+const form = (b) => `<div class="grp">${b.vars.map(field).join("")}${field({ label: "隨程式啟動", type: "toggle", hint: "開啟本程式時一起啟動", value: b.auto })}</div>`;
+/* grouped settings: bots with more than 8 settings and at least 2 groups */
+const big = (b) => b.vars.length > 8 && new Set(b.vars.map((v) => v.g)).size > 1;
+const plain = (label, hint, c) => `<div class="f" data-t="${(label + hint).toLowerCase()}"><div><div class="lab">${label}</div><div class="hint">${hint}</div></div><div class="c">${c}</div><div class="msg"></div></div>`;
+const PROG = (b) => plain("顯示名稱", "", `<input class="in" data-p="title" value="${esc(b.title)}" aria-label="顯示名稱">`) + plain("執行檔", "", `<span class="sub ell" title="${esc(exeOf(b))}">${esc(exeOf(b).split("\\").pop())}</span><button class="btn" data-do="exe">更換</button>`) + plain("啟動參數", "大多數 bot 不用填", `<input class="in" data-p="args" value="${esc(b.args)}" aria-label="啟動參數">`);
+const exeOf = (b) => b.exe || "C:\\Users\\me\\AppData\\Local\\KZ Bots\\bot\\bot.exe";
+const AUTO = (b) => field({ label: "隨程式啟動", type: "toggle", hint: "開啟久世 Discord Host 時一起啟動", value: b.auto });
+const groups = (b) => [...new Set(b.vars.map((v) => v.g))].map((g) => { const l = b.vars.map((v, i) => [v, i]).filter(([v]) => v.g === g); return { g, n: l.length, bad: l.filter(([v]) => problem(v)).length, html: l.map(([v, i]) => field(v, i)).join(""), sum: l.filter(([v]) => v.type !== "secret" && v.type !== "id" && v.type !== "toggle").slice(0, 3).map(([v]) => v.value + (v.unit ? " " + v.unit : "")).join("、") }; });
+const badge = (n) => (n ? `<span class="need-n" title="${n} 項要填">${n}</span>` : "");
+const bigForm = (w) => {
+  const b = w.b, G = [...groups(b), { g: "程式", n: 4, bad: 0, html: AUTO(b) + PROG(b), sum: b.auto ? "隨程式啟動" : "手動啟動" }], m = miss(b);
+  w.g ??= (G.find((x) => x.bad) ?? G[0]).g; w.open ??= new Set([w.g]);
+  const tools = `<div class="tools"><input class="in" data-q placeholder="搜尋設定" aria-label="搜尋設定" value="${esc(w.q)}">${m || w.only ? `<button class="btn ${on(w.only)}" data-do="only">只看要填的 ${m}</button>` : ""}</div>`;
+  const none = '<div class="none" hidden>沒有符合的設定</div>';
+  if (S.sw === "s2") return `${tools}<div class="wb scr">${G.map((x) => `<div class="card g ${w.open.has(x.g) ? "open" : ""}" data-g="${x.g}"><button class="gh" data-do="fold" data-v="${x.g}" aria-expanded="${w.open.has(x.g)}">${ico('<path d="m9 6 6 6-6 6"/>')}${x.g}${badge(x.bad)}<span class="cnt ell">${x.sum}</span></button><div class="gb">${x.html}</div></div>`).join("")}${none}</div>`;
+  const cards = G.map((x) => `<div class="card g" data-g="${x.g}"><div class="ch"><span class="sp">${x.g}</span></div><div class="gb">${x.html}</div></div>`).join("") + none;
+  if (S.sw === "s3") return `${tools}<div class="chips">${G.map((x) => `<button data-do="jump" data-v="${x.g}">${x.g}${badge(x.bad)}</button>`).join("")}</div><div class="wb scr">${cards}</div>`;
+  return `${tools}<div class="mid"><div class="cats scr">${G.map((x) => `<button class="${on(x.g === w.g)}" data-do="cat" data-v="${x.g}"><span class="sp">${x.g}</span>${x.bad ? badge(x.bad) : `<span class="cnt">${x.n}</span>`}</button>`).join("")}</div><div class="wb scr sp">${cards}</div></div>`;
+};
+/* hides rows instead of re-rendering, so typing with an IME is never interrupted */
+function sift(el, w) {
+  if (!w.b || !big(w.b)) return;
+  const q = (w.q || "").trim().toLowerCase(), hunt = q || w.only; let any = false;
+  el.querySelectorAll(".g").forEach((g) => {
+    let hit = false; g.querySelectorAll(".f").forEach((f) => { const ok = f.dataset.t.includes(q) && (!w.only || f.classList.contains("bad")); f.hidden = !!hunt && !ok; hit ||= ok; });
+    g.hidden = hunt ? !hit : S.sw === "s1" && g.dataset.g !== w.g; if (S.sw === "s2") g.classList.toggle("open", !!hunt || w.open.has(g.dataset.g)); any ||= !g.hidden;
+  });
+  el.querySelector(".none").hidden = any;
+}
+const MANY = () => {
+  const V = (g, label, type, value, hint = "", x = {}) => ({ g, label, type, value, hint, ...x }), rq = { required: true };
+  return [{ ...TOKEN("sample-token-value"), g: "連線" }, V("連線", "語言", "choice", "繁中", "", { options: ["繁中", "英文", "日文"] }),
+    V("頻道", "觸發頻道", "id", "1071376637800763412", "進入這個語音頻道，就開一個新頻道", rq), V("頻道", "建立在哪個類別", "id", "1071401654068461578", "新頻道放在這個類別底下", rq), V("頻道", "紀錄頻道", "id", "", "開關頻道時在這裡留言", rq), V("頻道", "等候頻道", "id", "", "鎖定的房間從這裡放人進去"),
+    V("房間預設", "房間名稱", "text", "{名字}的房間", "{名字} 會換成開房的人"), V("房間預設", "人數上限", "number", "0", "0 代表不限人數", { unit: "人", max: 99 }), V("房間預設", "音質", "number", "64", "伺服器等級夠才能超過 96", { unit: "kbps", max: 384 }), V("房間預設", "沒人後多久刪除", "number", "5", "", { unit: "秒", max: 600 }), V("房間預設", "語音地區", "choice", "自動", "", { options: ["自動", "日本", "新加坡"] }), V("房間預設", "一開始就鎖定", "toggle", false), V("房間預設", "記住上次的名稱", "toggle", true),
+    V("控制面板", "面板標題", "text", "房間控制"), V("控制面板", "可以改名", "toggle", true), V("控制面板", "可以改人數上限", "toggle", true), V("控制面板", "可以踢人", "toggle", true), V("控制面板", "可以轉讓房主", "toggle", true), V("控制面板", "房主離開後", "choice", "給下一位", "", { options: ["給下一位", "保留"] }),
+    V("身分組", "領取頻道", "id", "", "身分組按鈕放在這個頻道", rq), V("身分組", "領取標題", "text", "選擇你的身分組"), V("身分組", "最多可以領幾個", "number", "3", "", { unit: "個", max: 25 }), V("身分組", "再按一次就取消", "toggle", true),
+    V("通知", "開房時通知", "toggle", false), V("通知", "出錯時通知誰", "id", "", "貼上使用者 ID"), V("進階", "紀錄詳細程度", "choice", "一般", "", { options: ["一般", "詳細"] }), V("進階", "斷線重試次數", "number", "5", "", { unit: "次", max: 50 })];
+};
+const saveText = (b) => (live(b) && !miss(b) ? "儲存並重開" : "儲存");
+const said = (b) => (!dirty(b) ? (b.done ? "已儲存" : "") : miss(b) ? `還缺 ${miss(b)} 項，儲存後先不重開` : "還沒儲存");
+const leave = `<div class="save hey"><span class="said">有修改還沒儲存</span><button class="btn" data-do="drop">不儲存</button><button class="btn" data-do="stay">繼續編輯</button></div>`;
+const save = (b) => b.arm ? `<div class="save ask"><span class="said">移除「${esc(b.name)}」？填好的設定會一起刪除，bot 的檔案不會刪。</span><button class="btn" data-do="unarm">取消</button><button class="btn rm go" data-do="del">確定移除</button></div>`
+  : `<div class="save"><button class="btn rm" data-do="arm">移除這隻 bot</button><span class="said">${said(b)}</span><button class="btn" data-do="undo" ${dirty(b) ? "" : "disabled"}>還原</button><button class="btn p" data-do="save" ${dirty(b) ? "" : "disabled"}>${saveText(b)}</button></div>`;
+const appDirty = () => JSON.stringify(S.app) !== S.appSaved;
+const saveApp = () => `<div class="save"><span class="said">${appDirty() ? "還沒儲存" : ""}</span><button class="btn" data-do="undoapp" ${appDirty() ? "" : "disabled"}>還原</button><button class="btn p" data-do="saveapp" ${appDirty() ? "" : "disabled"}>儲存</button></div>`;
+const setb = () => `<button class="btn" data-do="win" data-v="bot">設定</button>`;
+const act = (b) => live(b) ? `${setb(b)}<button class="btn" data-do="stop">停止</button><button class="btn" data-do="start">重開</button>` : `${setb(b)}<button class="btn p" data-do="start">啟動</button>`;
+const sw = (b, i) => `<button class="sw ${live(b) ? "on" : ""}" role="switch" aria-checked="${live(b)}" aria-label="${b.name} 執行" data-do="flip" data-b="${i}"></button>`;
+const tile = () => "";
+const ico = (d) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
+const I = { home: ico('<path d="M4 5h7v6H4zM13 5h7v6h-7zM4 13h7v6H4zM13 13h7v6h-7z"/>'), log: ico('<path d="M5 6h14M5 12h14M5 18h9"/>'), app: ico('<path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/>'), key: ico('<circle cx="8" cy="12" r="4"/><path d="M12 12h9M18 12v3"/>'), add: ico('<path d="M12 5v14M5 12h14"/>') };
+const drop = `<div class="drop"><b style="font-size:19px">選 bot 的 exe</b><span class="hint">要填的設定會自動列出來</span><button class="btn p" data-do="picked">選擇檔案</button></div>`;
+const row = ([t, x, k], who) => `<div class="ln ${k || ""} ${who ? "who" : ""}"><span>${t}</span><i></i>${who ? `<b class="ell">${esc(who)}</b>` : ""}<div>${esc(x).replace(/^\/\w+/, "<code>$&</code>")}</div></div>`;
+const logs = (b, n = 99) => b.log.slice().reverse().filter((l) => !S.errs || l[2] === "e").slice(0, n).map((l) => row(l)).join("") || `<div class="none">${S.errs && b.log.length ? "沒有錯誤" : "啟動後才有紀錄"}</div>`;
+const all = () => S.bots.flatMap((b) => b.log.filter((l) => !S.errs || l[2] === "e").map((l) => [l, b.name])).sort((a, b) => (a[0][0] < b[0][0] ? 1 : -1)).map(([l, n]) => row(l, n)).join("");
+const alert = (b) => cls(b) === "wait" ? `<div class="alert"><span class="sp"><b>token 不對，Discord 拒絕登入</b>改好 token 並儲存，就會立刻重試</span><button class="btn" data-do="win" data-v="bot">改 token</button></div>` : miss(b) ? `<div class="alert"><span class="sp"><b>還有 ${miss(b)} 項設定要填</b></span><button class="btn" data-do="win" data-v="bot">去填</button></div>` : "";
+const stat = (b) => `<div class="stat"><div><span class="sub">狀態</span><b class="ell" style="color:var(--st)">${{ run: "執行中", wait: "等待重開", off: "已停止", need: "還不能啟動" }[cls(b)]}</b></div><div><span class="sub">已執行</span><b>${b.up || "—"}</b></div><div><span class="sub">自動重開</span><b>${b.n} 次</b></div></div>`;
+const appRows = () => [["auto", "開機時開啟本程式", "登入 Windows 後在背景執行"], ["note", "bot 一直失敗時通知我", "連續失敗 5 次才通知"]].map(([k, a, h]) => `<div class="r" style="grid-template-columns:1fr auto"><div><div class="lab">${a}</div><div class="hint">${h}</div></div><button class="sw ${S.app[k] ? "on" : ""}" role="switch" aria-checked="${S.app[k]}" aria-label="${a}" data-do="appsw" data-v="${k}"></button></div>`).join("");
+const on = (c) => (c ? "on" : "");
+const isBot = (i) => S.page === "bot" && S.sel === i;
+const foot = (p, icon, t, c = "") => { const w = p !== "logs"; return `<button class="foot ${c} ${on(!w && S.page === p)}" data-do="${w ? "win" : "page"}" data-v="${p}"><span>${t}</span></button>`; };
+const ktb = `<div class="tb"><span class="sp">久世 Discord Host</span><button class="ib" aria-label="最小化">${ico('<path d="M6 12h12"/>')}</button><button class="ib" aria-label="收進系統匣">${ico('<path d="m7 7 10 10M17 7 7 17"/>')}</button></div>`;
+const card = (t, inner, right = "", attr = "") => `<div class="card" ${attr}><div class="ch"><span class="sp ell">${t}</span>${right}</div>${inner}</div>`;
+const wrap = (b, inner) => `<div class="pane ${cls(b)} ${S.fresh ? "fresh" : ""}" style="--hue:${b.hue}" data-bot="${S.sel}">${inner}</div>`;
+
+const strip = (b) => `<div class="strip">${b.day.map(([a, z, x]) => `<i class="${x ? "x" : ""}" style="left:${a}%;width:${z - a}%"></i>`).join("")}</div>`;
+const trouble = (b) => cls(b) === "wait" || miss(b) > 0;
+const brief = (b) => ({ run: miss(b) ? `有 ${miss(b)} 項要填` : b.up, wait: "24 秒後重開", off: "已停止", need: `還缺 ${miss(b)} 項設定` })[cls(b)];
+const it = (b, i, inner) => `<button class="it ${miss(b) ? "need" : cls(b)} ${on(isBot(i))}" data-do="sel" data-b="${i}" title="${word(b)}">${inner}</button>`;
+const ITEMS = {
+  n2: () => [["要處理", "wait", trouble], ["執行中", "run", (b) => !trouble(b) && b.st === "run"], ["已停止", "off", (b) => !trouble(b) && b.st === "off"]].map(([t, c, f]) => { const l = S.bots.map((b, i) => [b, i]).filter(([b]) => f(b)); return l.length ? `<div class="cap ${c}">${t}<span>${l.length}</span></div>` + l.map(([b, i]) => `<div class="it ${miss(b) ? "need" : cls(b)} ${on(isBot(i))}" style="--hue:${b.hue}"><button data-do="sel" data-b="${i}">${tile(b)}<span class="ell"><b class="ell">${b.name}</b><small class="ell">${brief(b)}</small></span></button>${sw(b, i)}</div>`).join("") : ""; }).join(""),
+};
+const hero = (b) => `<div class="hero"><div class="top">${tile(b, "l")}<div class="sp"><h1 class="ell">${esc(b.name)}</h1><div class="now"><span class="dot"></span><b>${{ run: "執行中", wait: "24 秒後重開", off: "已停止", need: "還不能啟動" }[cls(b)]}</b>${b.up ? `<span>已經 ${b.up}</span>` : ""}${b.n ? `<span>自動重開過 ${b.n} 次</span>` : ""}</div></div>${act(b)}</div>${strip(b)}<div class="hrs"><span>昨天 14:00</span><span>20:00</span><span>02:00</span><span>08:00</span><span>現在</span></div></div>`;
+const view = (b) => `${ktb}<div class="body"><div class="nav"><div class="bots scr">${ITEMS[S.d]()}</div>${foot("add", I.add, "加入 bot", "first")}<div class="sp"></div>${foot("logs", I.log, "全部紀錄")}${foot("app", I.app, "程式設定")}</div>
+    ${b ? wrap(b, `<div class="pg">${hero(b)}${alert(b)}<div class="cols">${card("紀錄", `<div class="scr" style="padding:6px 0">${logs(b)}</div>`, errs() + LT)}</div></div>`) : S.bots.length ? kpage() : hello}</div>`;
+const LT = `<button class="btn" data-do="file">開啟紀錄檔</button>`;
+const errs = () => `<button class="btn ${on(S.errs)}" aria-pressed="${!!S.errs}" data-do="errs">只看錯誤</button>`;
+const hello = `<div class="pane"><div class="drop"><b style="font-size:19px">還沒有 bot</b><span class="hint">選一個 bot 的 exe，要填的設定會自動列出來</span><button class="btn p" data-do="win" data-v="add">加入 bot</button></div></div>`;
+const kpage = () => `<div class="pane"><div class="pg scr">${card("全部紀錄", `<div style="padding:6px 0">${all()}</div>`, errs())}</div></div>`;
+const NAMES = { n2: "開關分組" };
+const SCENES = { normal: "平常", many: "很多隻 bot", update: "多了新設定", long: "設定很多", add: "加入 bot", none: "還沒有 bot" };
+const SAY = { n2: "依狀態分組，有問題的在最上面；每隻都能直接開關。" };
+const SETS = { s1: "設定 A 左側分類", s2: "設定 B 折疊分類", s3: "設定 C 兩欄攤開" };
+S.sw = "s1"; S.app = { auto: true, note: true }; S.appSaved = JSON.stringify(S.app);
+function enter() {
+  reset(); S.wins = []; S.page = "bot";
+  if (S.scene === "many") {
+    [["公告轉發", "#c2527a", "run", "6 天 1 時"], ["排班提醒", "#5b6bd6", "run", "12 時 40 分"], ["抽獎 bot", "#8d63d6", "off", ""], ["入群歡迎", "#2b93a8", "run", "2 天 9 時"], ["伺服器狀態監看", "#7a7f3a", "run", "41 分"], ["備份 bot", "#6b7280", "off", ""]].forEach(([name, hue, st, up]) => { const b = { name, hue, st, up, n: 0, auto: true, vars: [TOKEN("sample")], day: st === "run" ? [[0, 100]] : [[0, 37]], log: [["08:30", st === "run" ? "Bot Ready" : "已停止"]] }; snap(b); S.bots.push(b); });
+  }
+  if (S.scene === "none") { S.bots = []; S.page = "logs"; }
+  if (S.scene === "long") { const b = S.bots[1]; b.vars = MANY(); snap(b); S.sel = 1; openWin("bot", b); }
+  if (S.scene === "update") openWin("bot", S.bots[1]);
+  if (S.scene === "add") { S.sel = 0; openWin("add"); }
+}
+function picks(id, map, key, after) { const e = document.getElementById(id); e.innerHTML = Object.entries(map).map(([k, t]) => `<button class="${on(S[key] === k)}">${t}</button>`).join(""); [...e.children].forEach((b, i) => (b.onclick = () => { S[key] = Object.keys(map)[i]; after?.(); render(); })); }
+const root = document.getElementById("root");
+const same = (w, k, b) => w.k === k && w.b === b;
+function openWin(k, b, at) {
+  const old = S.wins.find((w) => same(w, k, b)), n = S.wins.length % 4;
+  S.wins = S.wins.filter((w) => w !== old); S.wins.push(old || { k, b, x: at?.x ?? Math.max(12, root.clientWidth - (b && big(b) ? 960 : 550) - n * 36), y: at?.y ?? 70 + n * 36 });
+}
+const shut = (w) => (S.wins = S.wins.filter((x) => x !== w));
+const winView = (w, i) => {
+  const t = { bot: w.b && `${w.b.name} 設定`, add: "加入 bot", app: "程式設定" }[w.k];
+  const bar = `<div class="tb">${w.b ? tile(w.b) : ""}<span class="sp ell">${t}</span><button class="ib" aria-label="關閉" data-do="close">${ico('<path d="m7 7 10 10M17 7 7 17"/>')}</button></div>`;
+  const box = (h) => `<div class="card">${h}</div>`;
+  const body = w.k === "add" ? drop : w.k === "app" ? box(appRows()) : box(form(w.b).replace(/<\/div>$/, PROG(w.b) + "</div>"));
+  const wide = w.b && big(w.b);
+  return `<section class="w sub-w kz ${w.old ? "" : "pop"} ${wide ? "big" + S.sw[1] : ""} ${S.theme}" data-w="${i}" ${w.b ? `data-bot="${S.bots.indexOf(w.b)}"` : ""} style="left:${w.x}px;top:${w.y}px;${w.b ? `--hue:${w.b.hue}` : ""}" aria-label="${t}">${bar}${wide ? bigForm(w) : `<div class="wb scr">${body}</div>`}${w.hey ? leave : w.b ? save(w.b) : w.k === "app" ? saveApp() : ""}</section>`;
+};
+root.addEventListener("pointerdown", (e) => {
+  const el = e.target.closest(".sub-w"); if (!el) return;
+  const w = S.wins[el.dataset.w]; S.wins.forEach((x, i) => (root.querySelector(`[data-w="${i}"]`).style.zIndex = x === w ? 5 : 1));
+  const tb = e.target.closest(".tb"); if (!tb || e.target.closest("button")) return;
+  const dx = e.clientX - w.x, dy = e.clientY - w.y; tb.setPointerCapture(e.pointerId);
+  tb.onpointermove = (m) => { w.x = m.clientX - dx; w.y = m.clientY - dy; el.style.left = w.x + "px"; el.style.top = w.y + "px"; }; tb.onpointerup = () => { tb.onpointermove = null; };
+});
+let last = "";
+function render() {
+  picks("pW", SETS, "sw", () => { if (S.scene !== "long") { S.scene = "long"; enter(); } }); picks("pS", SCENES, "scene", enter);
+  document.getElementById("say").textContent = SAY[S.d];
+  const at = [S.d, S.page, S.sel, S.scene].join(), pos = at === last ? [...root.querySelectorAll(".scr")].map((e) => e.scrollTop) : []; S.fresh = at !== last; last = at;
+  root.innerHTML = `<div class="w kz k1 ${S.d} ${S.theme}">${view(S.page === "bot" ? S.bots[S.sel] : null)}</div>` + S.wins.map(winView).join("");
+  S.wins.forEach((w) => (w.old = 1));
+  S.wins.forEach((w, i) => sift(root.querySelector(`[data-w="${i}"]`), w));
+  [...root.querySelectorAll(".scr")].forEach((e, i) => (e.scrollTop = pos[i] ?? 0));
+}
+document.addEventListener("keydown", (e) => {
+  const el = document.activeElement?.closest?.("[data-w]") ?? root.querySelector(`[data-w="${S.wins.length - 1}"]`); if (!el) return;
+  const hit = (s) => { e.preventDefault(); const x = el.querySelector(s); x?.matches("input") ? x.focus() : x?.click(); };
+  if (e.key === "Escape") hit('[data-do="close"]'); else if (e.ctrlKey && e.key === "s") hit('[data-do="save"], [data-do="saveapp"]'); else if (e.ctrlKey && e.key === "f") hit("[data-q]");
+});
+const owner = (el) => S.bots[el.closest("[data-bot]")?.dataset.bot ?? S.sel];
+root.addEventListener("input", (e) => {
+  if ("q" in e.target.dataset) { const el = e.target.closest("[data-w]"), w = S.wins[el.dataset.w]; w.q = e.target.value; return sift(el, w); }
+  const b = owner(e.target), v = b?.vars[e.target.dataset.i], prop = e.target.dataset.p; if (!v && !prop) return;
+  if (prop) b[prop] = e.target.value;
+  else {
+    const link = v.type === "id" && e.target.value.match(/discord\.com\/channels\/\d+\/(\d{17,20})/); if (link) e.target.value = link[1];
+    v.value = e.target.value.trim(); const f = e.target.closest(".f"), p = problem(v); f.classList.toggle("bad", !!p); f.querySelector(".msg").textContent = p;
+  } const bar = e.target.closest("[data-bot]").querySelector(".save:not(.ask)"), d = dirty(b);
+  if (bar) { bar.classList.remove("hey"); b.done = 0; bar.querySelector(".said").textContent = said(b); bar.querySelector('[data-do="save"]').textContent = saveText(b); bar.querySelectorAll('[data-do="undo"], [data-do="save"]').forEach((x) => (x.disabled = !d)); }
+});
+root.addEventListener("click", (e) => {
+  const el = e.target.closest("[data-do]"); if (!el) return;
+  const k = +el.dataset.b, b = el.dataset.b != null ? S.bots[k] : owner(el); if (b && el.dataset.do !== "save") b.done = 0;
+  const w = S.wins[el.closest("[data-w]")?.dataset.w];
+  const undo = (x) => { const [o, a, n, e, g] = JSON.parse(x.saved); x.auto = a; x.title = n; x.exe = e; x.args = g; x.vars.forEach((v, i) => (v.value = o[i])); };
+  const start = (x) => { if (miss(x)) return openWin("bot", x); x.st = "run"; x.up = "0 分"; x.log.push(["14:05", "已啟動", "sys"]); };
+  const stop = (x) => { x.st = "off"; x.up = ""; x.log.push(["14:05", "已停止", "sys"]); };
+  ({ sel: () => { S.sel = k; S.page = "bot"; }, page: () => (S.page = el.dataset.v), start: () => start(b), stop: () => stop(b), flip: () => (live(b) ? stop(b) : start(b)),
+    tog: () => { const v = b.vars[el.dataset.i]; v.value = !v.value; }, opt: () => (b.vars[el.dataset.i].value = el.dataset.v),
+    cat: () => { w.g = el.dataset.v; w.q = ""; w.only = 0; }, only: () => { w.only = !w.only; w.q = ""; }, fold: () => { const g = el.dataset.v; w.open.has(g) ? w.open.delete(g) : w.open.add(g); }, jump: () => { w.q = ""; w.only = 0; w.to = el.dataset.v; },
+    win: () => openWin(el.dataset.v, el.dataset.v === "bot" ? b : undefined),
+    close: () => { if (w.b ? dirty(w.b) : w.k === "app" && appDirty()) w.hey = 1; else shut(w); },
+    show: () => { const v = b.vars[el.dataset.i]; v.show = !v.show; }, auto: () => (b.auto = !b.auto), appsw: () => (S.app[el.dataset.v] = !S.app[el.dataset.v]),
+    undo: () => undo(b),
+    save: () => { snap(b); b.done = 1; b.vars.forEach((v) => (v.isNew = 0)); if (live(b) && !miss(b)) start(b); },
+    drop: () => { if (w.b) undo(w.b); else S.app = JSON.parse(S.appSaved); shut(w); }, stay: () => (w.hey = 0), exe: () => (b.exe = "C:\\Users\\me\\Downloads\\new-bot.exe"), errs: () => (S.errs = !S.errs), file: () => {},
+    arm: () => (b.arm = 1), unarm: () => (b.arm = 0), undoapp: () => (S.app = JSON.parse(S.appSaved)), saveapp: () => (S.appSaved = JSON.stringify(S.app)),
+    del: () => { shut(w); S.bots.splice(S.bots.indexOf(b), 1); S.sel = 0; if (!S.bots.length) S.page = "logs"; },
+    picked: () => { const n = { name: "新的語音 bot", hue: "#8d63d6", st: "off", up: "", n: 0, auto: true, vars: [...VOICE("", ""), { ...LIMIT }], day: [], log: [] }; snap(n); S.bots.push(n); if (S.page === "bot") S.sel = S.bots.length - 1; shut(w); openWin("bot", n, w); },
+  })[el.dataset.do]?.();
+  render(); if (w?.to) { root.querySelector(`[data-w="${S.wins.indexOf(w)}"] [data-g="${w.to}"]`).scrollIntoView({ block: "start" }); w.to = ""; }
+});
+const q = new URLSearchParams(location.search); S.d = NAMES[q.get("d")] ? q.get("d") : "n2"; if (SCENES[q.get("s")]) S.scene = q.get("s"); S.theme = "dk"; if (SETS[q.get("w")]) S.sw = q.get("w");
+enter(); if (q.get("b")) S.sel = +q.get("b"); if (q.get("g")) S.page = q.get("g"); render(); if (q.get("p")) root.querySelector('[data-do="picked"]')?.click(); if (q.get("c")) q.get("c").split(",").forEach((x) => root.querySelector(`.sub-w [data-do="${x}"], .nav [data-v="${x}"]`)?.click()); if (q.get("only")) root.querySelector('[data-do="only"]')?.click();
+</script>
+</body>
+</html>
