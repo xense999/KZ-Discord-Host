@@ -6,7 +6,7 @@ import AppTooltip from "./components/AppTooltip.vue";
 import EnvRow from "./components/EnvRow.vue";
 import SaveBar from "./components/SaveBar.vue";
 import ToastPop from "./components/ToastPop.vue";
-import YesNo from "./components/YesNo.vue";
+import ToggleButton from "./components/ToggleButton.vue";
 import { joinArgs, splitArgs } from "./args";
 import { pickExe } from "./pick";
 import { isLive, lampOn, stateText, useNow } from "./status";
@@ -292,7 +292,7 @@ const exeName = computed(() => draft.value?.exe.split(/[\\/]/).pop() ?? "");
                 <div class="row-hint">開啟久世 Discord Host 時一起啟動</div>
               </div>
               <div class="row-control">
-                <YesNo v-model="draft.autostart" label="自動啟動" />
+                <ToggleButton v-model="draft.autostart" label="自動啟動" />
               </div>
             </div>
             <div class="row">

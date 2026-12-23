@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
 import BotName from "./BotName.vue";
-import YesNo from "./YesNo.vue";
+import ToggleButton from "./ToggleButton.vue";
 import { useBotsStore } from "../stores/bots";
 import { isError, isLive, troubleOf } from "../status";
 import type { BotSpec } from "../types";
@@ -47,10 +47,10 @@ function stamp(ts: string): string {
     </header>
     <div class="edit">
       <span class="name" data-tip="開啟久世 Discord Host 時一起啟動">自動啟動</span>
-      <YesNo label="自動啟動" :model-value="bot.autostart" @update:model-value="store.setAutostart(bot, $event)" />
+      <ToggleButton label="自動啟動" :model-value="bot.autostart" @update:model-value="store.setAutostart(bot, $event)" />
       <span class="grow"></span>
-      <button class="btn primary" @click="store.openBotWindow(bot.id)">設定</button>
-      <button class="btn danger" :class="{ sure }" data-tip="按兩次才會移除；bot 的檔案不會刪" @click="remove">{{ sure ? "確定" : "移除" }}</button>
+      <button class="btn" @click="store.openBotWindow(bot.id)">設定</button>
+      <button class="btn" :class="{ danger: sure }" data-tip="按兩次才會移除；bot 的檔案不會刪" @click="remove">{{ sure ? "確定" : "移除" }}</button>
     </div>
     <p v-if="help" class="help">{{ help }}</p>
     <div class="lines scroll lane">
@@ -105,9 +105,6 @@ function stamp(ts: string): string {
   font-size: 16px;
   font-weight: 600;
   color: var(--text-strong);
-}
-.btn.sure {
-  background: var(--bad-bg);
 }
 .help {
   flex: none;

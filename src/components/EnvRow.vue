@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref } from "vue";
-import YesNo from "./YesNo.vue";
+import ToggleButton from "./ToggleButton.vue";
 import type { EnvVar } from "../types";
 
 /** One setting, with the control that fits its type. Edits `env` in place: it is the window's draft. */
@@ -36,7 +36,7 @@ function placeholder(v: EnvVar): string {
       <button class="link" @click="emit('remove')">刪除</button>
     </div>
     <div class="row-control">
-      <YesNo v-if="env.type === 'toggle'" :label="env.label || env.name" :model-value="env.value === 'true'" @update:model-value="env.value = String($event)" />
+      <ToggleButton v-if="env.type === 'toggle'" :label="env.label || env.name" :model-value="env.value === 'true'" @update:model-value="env.value = String($event)" />
       <div v-else-if="env.type === 'choice'" class="options">
         <button v-for="o in env.options" :key="o" class="btn" :class="{ on: o === env.value }" :aria-pressed="o === env.value" @click="env.value = o">{{ o }}</button>
       </div>
