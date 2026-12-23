@@ -26,6 +26,10 @@ export interface StateEvent {
   id: string;
   state: BotState;
   restarts: number;
+  /** Why the last run failed or could not start. */
+  last_error: string | null;
+  /** The running process still uses the settings from before an edit. */
+  needs_restart: boolean;
 }
 
 export type LogStream = "stdout" | "stderr" | "system";

@@ -1,24 +1,28 @@
 <script setup lang="ts">
-import { watch } from "vue";
+import { computed, watch } from "vue";
 import { useBotsStore } from "../stores/bots";
 
-/** Errors from any action, shown top-centre instead of a native dialog; click or wait to dismiss. */
+/** Errors and notices from any action, shown top-centre instead of a native dialog; click or wait to dismiss. */
 const store = useBotsStore();
 const SHOW_MS = 5000;
 let timer: number | undefined;
 
-watch(
-  () => store.error,
-  (msg) => {
-    window.clearTimeout(timer);
-    if (msg) timer = window.setTimeout(() => (store.error = null), SHOW_MS);
-  },
-);
+const text = computed(() => store.error ?? store.notice);
+
+function dismiss() {
+  store.error = null;
+  store.notice = null;
+}
+
+watch(text, (msg) => {
+  window.clearTimeout(timer);
+  if (msg) timer = window.setTimeout(dismiss, SHOW_MS);
+});
 </script>
 
 <template>
   <Transition name="toast">
-    <div v-if="store.error" class="toast" @click="store.error = null">{{ store.error }}</div>
+    <div v-if="text" class="toast" :class="{ notice: !store.error }" @click="dismiss">{{ text }}</div>
   </Transition>
 </template>
 
@@ -35,8 +39,17 @@ watch(
   font-weight: 600;
   color: #fff;
   background: var(--danger);
-  border-radius: var(--radius-pill);
+  border-radius: 20px;
   cursor: pointer;
+}
+/* Wide enough for a sentence in the narrow window. */
+.toast {
+  width: max-content;
+}
+.toast.notice {
+  color: var(--text-strong);
+  background: var(--float);
+  box-shadow: 0 0 0 1px var(--accent-line), var(--shadow-row-hover);
 }
 .toast-enter-active,
 .toast-leave-active {

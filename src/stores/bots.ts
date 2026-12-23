@@ -16,9 +16,13 @@ export const useBotsStore = defineStore("bots", () => {
   const selectedId = ref<string | null>(null);
   const startupNotice = ref<string | null>(null);
   const error = ref<string | null>(null);
+  /** A neutral message, shown in the same place as `error`. */
+  const notice = ref<string | null>(null);
   const hostAutostart = ref(false);
   const configPath = ref("");
   const page = ref<Page>({ kind: "home" });
+  /** The open form has changes that are not saved. EditPage keeps it up to date. */
+  const editDirty = ref(false);
 
   const selected = computed(() => bots.value.find((b) => b.id === selectedId.value) ?? null);
   /** The right-hand pane is open: a bot is selected or the add/edit form is showing. */
@@ -49,6 +53,7 @@ export const useBotsStore = defineStore("bots", () => {
   async function run<T>(task: () => Promise<T>): Promise<T | undefined> {
     try {
       error.value = null;
+      notice.value = null;
       return await task();
     } catch (e) {
       error.value = typeof e === "string" ? e : String(e);
@@ -125,12 +130,25 @@ export const useBotsStore = defineStore("bots", () => {
   }
 
   const openLogsDir = () => run(() => invoke("open_logs_dir"));
+  const openLogFile = (id: string) => run(() => invoke("open_log_file", { id }));
   const openSettings = () => run(() => invoke("open_settings"));
 
+  // Discarding a changed form needs a second try while the notice is still showing.
+  const DISCARD_NOTICE = "修改還沒儲存，再按一次就放棄";
+  function mayLeaveEdit(): boolean {
+    if (page.value.kind !== "edit" || !editDirty.value || notice.value === DISCARD_NOTICE) return true;
+    error.value = null;
+    notice.value = DISCARD_NOTICE;
+    return false;
+  }
+
   function edit(title: string, draft: BotSpec) {
+    editDirty.value = false;
     page.value = { kind: "edit", title, draft };
   }
   function home() {
+    editDirty.value = false;
+    if (notice.value === DISCARD_NOTICE) notice.value = null;
     page.value = { kind: "home" };
   }
 
@@ -143,9 +161,11 @@ export const useBotsStore = defineStore("bots", () => {
     expanded,
     startupNotice,
     error,
+    notice,
     hostAutostart,
     configPath,
     page,
+    editDirty,
     init,
     loadSettings,
     select,
@@ -158,7 +178,9 @@ export const useBotsStore = defineStore("bots", () => {
     setAutostart,
     setHostAutostart,
     openLogsDir,
+    openLogFile,
     openSettings,
+    mayLeaveEdit,
     edit,
     home,
   };

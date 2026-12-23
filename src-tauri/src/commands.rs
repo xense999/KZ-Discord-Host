@@ -1,7 +1,7 @@
 //! Tauri IPC surface. Thin: delegates to supervisor / config / bot_toml /
 //! autostart and maps errors to strings.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use tauri::{AppHandle, State};
 
@@ -27,17 +27,15 @@ pub fn startup_notice(state: State<'_, AppState>) -> Option<String> {
 }
 
 #[tauri::command]
-pub fn upsert_bot(state: State<'_, AppState>, mut spec: BotSpec) -> Result<BotSpec, String> {
+pub async fn upsert_bot(state: State<'_, AppState>, mut spec: BotSpec) -> Result<BotSpec, String> {
     spec.normalize()?;
-    state.supervisor.upsert(spec.clone());
-    state.persist()?;
+    state.upsert(spec.clone()).await?;
     Ok(spec)
 }
 
 #[tauri::command]
 pub async fn remove_bot(state: State<'_, AppState>, id: String) -> Result<(), String> {
-    state.supervisor.remove(&id).await?;
-    state.persist()
+    state.remove(&id).await
 }
 
 #[tauri::command]
@@ -77,11 +75,22 @@ pub fn set_host_autostart(app: AppHandle, enabled: bool) -> Result<(), String> {
 
 #[tauri::command]
 pub fn open_logs_dir(app: AppHandle) -> Result<(), String> {
+    open_path(&app, &config::ensure_logs_dir().map_err(|e| e.to_string())?)
+}
+
+/// Log files are named by bot id, so the UI opens them for the user.
+#[tauri::command]
+pub fn open_log_file(app: AppHandle, state: State<'_, AppState>, id: String) -> Result<(), String> {
+    let path = state.supervisor.log_path(&id)?;
+    if !path.is_file() {
+        return Err("這隻 bot 還沒有紀錄檔".into());
+    }
+    open_path(&app, &path)
+}
+
+fn open_path(app: &AppHandle, path: &Path) -> Result<(), String> {
     use tauri_plugin_opener::OpenerExt;
-    let dir = config::ensure_logs_dir().map_err(|e| e.to_string())?;
-    app.opener()
-        .open_path(dir.to_string_lossy().to_string(), None::<&str>)
-        .map_err(|e| e.to_string())
+    app.opener().open_path(path.to_string_lossy(), None::<&str>).map_err(|e| e.to_string())
 }
 
 #[tauri::command]

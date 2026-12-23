@@ -8,7 +8,7 @@ use std::time::{Duration, Instant};
 
 use serde::Serialize;
 use tokio::io::{AsyncBufReadExt, AsyncRead, BufReader};
-use tokio::sync::oneshot;
+use tokio::sync::{oneshot, Notify};
 
 use crate::config::BotSpec;
 use crate::logs::{BotLogger, LogLine, Stream};
@@ -18,6 +18,8 @@ pub const BACKOFF_BASE: Duration = Duration::from_secs(3);
 pub const BACKOFF_MAX: Duration = Duration::from_secs(300);
 /// A run at least this long resets the backoff attempt counter.
 pub const STABLE_AFTER: Duration = Duration::from_secs(60);
+/// Failures in a row (no stable run in between) before the user is told once.
+pub const NOTIFY_AFTER: u32 = 5;
 const STOP_TIMEOUT: Duration = Duration::from_secs(10);
 
 /// `min(3s * 2^attempt, 300s)`.
@@ -41,6 +43,10 @@ pub struct StateEvent {
     pub id: String,
     pub state: BotState,
     pub restarts: u32,
+    /// Why the last run failed or could not start; cleared by the next start or stop.
+    pub last_error: Option<String>,
+    /// The running process still uses the settings from before an edit.
+    pub needs_restart: bool,
 }
 
 #[derive(Serialize, Clone, Debug, PartialEq, Eq)]
@@ -54,6 +60,8 @@ pub struct LogEvent {
 pub trait EventSink: Send + Sync + 'static {
     fn on_state(&self, event: StateEvent);
     fn on_log(&self, event: LogEvent);
+    /// The bot failed `NOTIFY_AFTER` times in a row. Retrying goes on.
+    fn on_failing(&self, name: &str, reason: &str);
 }
 
 struct Shared {
@@ -62,16 +70,26 @@ struct Shared {
     logger: Mutex<BotLogger>,
     state: Mutex<BotState>,
     restarts: AtomicU32,
+    /// Read again at every launch, so an edit reaches the next automatic restart.
+    spec: Mutex<BotSpec>,
+    launched: Mutex<Option<BotSpec>>,
+    last_error: Mutex<Option<String>>,
+    /// Ends the backoff wait early after an edit.
+    retry_now: Notify,
 }
 
 impl Shared {
     fn set_state(&self, state: BotState) {
-        *self.state.lock().unwrap() = state.clone();
-        self.sink.on_state(StateEvent {
-            id: self.id.clone(),
-            state,
-            restarts: self.restarts.load(Ordering::Relaxed),
-        });
+        *self.state.lock().unwrap() = state;
+        self.emit_status();
+    }
+
+    fn emit_status(&self) {
+        self.sink.on_state(self.status());
+    }
+
+    fn set_error(&self, reason: Option<String>) {
+        *self.last_error.lock().unwrap() = reason;
     }
 
     fn log(&self, stream: Stream, text: impl Into<String>) {
@@ -80,10 +98,15 @@ impl Shared {
     }
 
     fn status(&self) -> StateEvent {
+        let state = self.state.lock().unwrap().clone();
+        let needs_restart = matches!(state, BotState::Running { .. })
+            && self.launched.lock().unwrap().as_ref().is_some_and(|l| !l.launches_same(&self.spec.lock().unwrap()));
         StateEvent {
             id: self.id.clone(),
-            state: self.state.lock().unwrap().clone(),
+            state,
             restarts: self.restarts.load(Ordering::Relaxed),
+            last_error: self.last_error.lock().unwrap().clone(),
+            needs_restart,
         }
     }
 }
@@ -96,7 +119,6 @@ struct Run {
 }
 
 struct Slot {
-    spec: BotSpec,
     shared: Arc<Shared>,
     run: Option<Run>,
 }
@@ -117,11 +139,20 @@ impl Supervisor {
     }
 
     /// Add or replace a bot definition. A running bot keeps running with its
-    /// old definition until the next start.
+    /// old definition until the next launch; one waiting in Backoff retries at
+    /// once when the change affects how it is launched.
     pub fn upsert(&self, spec: BotSpec) {
         let mut slots = self.slots.lock().unwrap();
         match slots.iter_mut().find(|s| s.shared.id == spec.id) {
-            Some(slot) => slot.spec = spec,
+            Some(slot) => {
+                let shared = &slot.shared;
+                let old = std::mem::replace(&mut *shared.spec.lock().unwrap(), spec.clone());
+                let waiting = matches!(*shared.state.lock().unwrap(), BotState::Backoff { .. });
+                if waiting && !old.launches_same(&spec) {
+                    shared.retry_now.notify_one();
+                }
+                shared.emit_status();
+            }
             None => {
                 let shared = Arc::new(Shared {
                     id: spec.id.clone(),
@@ -129,8 +160,12 @@ impl Supervisor {
                     logger: Mutex::new(BotLogger::new(&self.logs_dir, &spec.id)),
                     state: Mutex::new(BotState::Stopped),
                     restarts: AtomicU32::new(0),
+                    spec: Mutex::new(spec),
+                    launched: Mutex::new(None),
+                    last_error: Mutex::new(None),
+                    retry_now: Notify::new(),
                 });
-                slots.push(Slot { spec, shared, run: None });
+                slots.push(Slot { shared, run: None });
             }
         }
     }
@@ -151,7 +186,7 @@ impl Supervisor {
     }
 
     pub fn specs(&self) -> Vec<BotSpec> {
-        self.slots.lock().unwrap().iter().map(|s| s.spec.clone()).collect()
+        self.slots.lock().unwrap().iter().map(|s| s.shared.spec.lock().unwrap().clone()).collect()
     }
 
     pub fn statuses(&self) -> Vec<StateEvent> {
@@ -162,6 +197,10 @@ impl Supervisor {
         let shared = self.shared_of(id)?;
         let tail = shared.logger.lock().unwrap().tail();
         Ok(tail)
+    }
+
+    pub fn log_path(&self, id: &str) -> Result<PathBuf, String> {
+        Ok(self.shared_of(id)?.logger.lock().unwrap().path().to_path_buf())
     }
 
     fn shared_of(&self, id: &str) -> Result<Arc<Shared>, String> {
@@ -181,11 +220,18 @@ impl Supervisor {
             .find(|s| s.shared.id == id)
             .ok_or_else(|| not_found(id))?;
         if slot.run.is_some() {
-            return Err(format!("「{}」已在執行中", slot.spec.name));
+            return Err(format!("「{}」已在執行中", slot.shared.spec.lock().unwrap().name));
         }
+        let missing = missing_reason(&slot.shared.spec.lock().unwrap());
+        slot.shared.set_error(missing.clone());
         slot.shared.restarts.store(0, Ordering::Relaxed);
+        if let Some(reason) = missing {
+            slot.shared.log(Stream::System, format!("沒有啟動：{reason}"));
+            slot.shared.emit_status();
+            return Err(format!("{reason}。請按「編輯」補上，用不到的就刪掉那一列"));
+        }
         let (stop_tx, stop_rx) = oneshot::channel();
-        let done = tauri::async_runtime::spawn(supervise(slot.shared.clone(), slot.spec.clone(), stop_rx));
+        let done = tauri::async_runtime::spawn(supervise(slot.shared.clone(), stop_rx));
         slot.run = Some(Run { stop_tx: Some(stop_tx), done: Some(done) });
         Ok(())
     }
@@ -236,6 +282,7 @@ async fn finish_run(
     stop_tx: oneshot::Sender<()>,
     mut done: tauri::async_runtime::JoinHandle<()>,
 ) {
+    shared.set_error(None);
     shared.set_state(BotState::Stopping);
     let _ = stop_tx.send(());
     if tokio::time::timeout(STOP_TIMEOUT, &mut done).await.is_err() {
@@ -245,6 +292,11 @@ async fn finish_run(
     if *shared.state.lock().unwrap() != BotState::Stopped {
         shared.set_state(BotState::Stopped);
     }
+}
+
+fn missing_reason(spec: &BotSpec) -> Option<String> {
+    let missing = spec.missing_env();
+    (!missing.is_empty()).then(|| format!("還沒填 {}", missing.join("、")))
 }
 
 fn not_found(id: &str) -> String {
@@ -279,12 +331,24 @@ where
     })
 }
 
-async fn supervise(shared: Arc<Shared>, spec: BotSpec, mut stop_rx: oneshot::Receiver<()>) {
+async fn supervise(shared: Arc<Shared>, mut stop_rx: oneshot::Receiver<()>) {
     let mut attempt: u32 = 0;
     loop {
         shared.set_state(BotState::Starting);
-        match process::spawn(&spec) {
-            Err(e) => shared.log(Stream::System, format!("啟動失敗：{e}")),
+        let spec = shared.spec.lock().unwrap().clone();
+        *shared.launched.lock().unwrap() = Some(spec.clone());
+        let launch = match missing_reason(&spec) {
+            Some(reason) => Err(reason),
+            None => process::spawn(&spec).map_err(|e| match e.kind() {
+                std::io::ErrorKind::NotFound => "找不到執行檔".to_string(),
+                _ => format!("無法啟動：{e}"),
+            }),
+        };
+        let reason = match launch {
+            Err(reason) => {
+                shared.log(Stream::System, format!("啟動失敗：{reason}"));
+                reason
+            }
             Ok((mut child, job)) => {
                 let pid = child.id().unwrap_or(0);
                 let started = Instant::now();
@@ -304,6 +368,7 @@ async fn supervise(shared: Arc<Shared>, spec: BotSpec, mut stop_rx: oneshot::Rec
                 let _ = tokio::join!(out, err);
                 let Some(status) = exit else {
                     shared.log(Stream::System, "已停止");
+                    shared.set_error(None);
                     shared.set_state(BotState::Stopped);
                     return;
                 };
@@ -318,18 +383,31 @@ async fn supervise(shared: Arc<Shared>, spec: BotSpec, mut stop_rx: oneshot::Rec
                 if started.elapsed() >= STABLE_AFTER {
                     attempt = 0;
                 }
+                match code {
+                    Some(c) => format!("bot 自己結束（代碼 {c}）"),
+                    None => "bot 自己結束".to_string(),
+                }
             }
-        }
+        };
+        shared.set_error(Some(reason.clone()));
 
         let delay = backoff_delay(attempt);
         shared.restarts.fetch_add(1, Ordering::Relaxed);
         shared.set_state(BotState::Backoff { until_ms: now_ms() + delay.as_millis() as i64, attempt });
-        shared.log(Stream::System, format!("{} 秒後自動重啟（第 {} 次）", delay.as_secs(), attempt + 1));
+        shared.log(Stream::System, format!("{} 秒後自動重開（第 {} 次）", delay.as_secs(), attempt + 1));
         attempt = attempt.saturating_add(1);
+        if attempt == NOTIFY_AFTER {
+            shared.sink.on_failing(&spec.name, &reason);
+        }
         tokio::select! {
             _ = tokio::time::sleep(delay) => {}
+            _ = shared.retry_now.notified() => {
+                attempt = 0;
+                shared.log(Stream::System, "設定已修改，立刻重開");
+            }
             _ = &mut stop_rx => {
                 shared.log(Stream::System, "已停止");
+                shared.set_error(None);
                 shared.set_state(BotState::Stopped);
                 return;
             }
@@ -356,6 +434,105 @@ mod tests {
             let _ = self.0.lock().unwrap().send(event);
         }
         fn on_log(&self, _event: LogEvent) {}
+        fn on_failing(&self, _name: &str, _reason: &str) {}
+    }
+
+    /// Counts notifications instead of states.
+    struct FailingSink(mpsc::SyncSender<String>);
+    impl EventSink for FailingSink {
+        fn on_state(&self, _event: StateEvent) {}
+        fn on_log(&self, _event: LogEvent) {}
+        fn on_failing(&self, name: &str, reason: &str) {
+            let _ = self.0.send(format!("{name}: {reason}"));
+        }
+    }
+
+    fn env(name: &str, value: &str) -> crate::config::EnvVar {
+        crate::config::EnvVar { name: name.into(), value: value.into(), ..Default::default() }
+    }
+
+    fn channel_supervisor(dir: &tempfile::TempDir, spec: BotSpec) -> (Supervisor, mpsc::Receiver<StateEvent>) {
+        let (tx, rx) = mpsc::channel();
+        (Supervisor::new(Arc::new(ChannelSink(Mutex::new(tx))), dir.path().to_path_buf(), &[spec]), rx)
+    }
+
+    #[tokio::test]
+    async fn edit_during_backoff_retries_at_once_with_the_new_settings() {
+        let dir = tempfile::tempdir().unwrap();
+        let (sup, rx) = channel_supervisor(&dir, cmd_spec("fix", &["/c", "exit 1"]));
+        sup.start("fix").unwrap();
+        let ev = wait_for(&rx, |s| matches!(s, BotState::Backoff { .. }));
+        assert_eq!(ev.last_error.as_deref(), Some("bot 自己結束（代碼 1）"));
+        let t = Instant::now();
+        sup.upsert(cmd_spec("fix", &["/c", "ping -n 60 127.0.0.1 >nul"]));
+        wait_for(&rx, |s| matches!(s, BotState::Running { .. }));
+        assert!(t.elapsed() < Duration::from_secs(2), "waited out the backoff: {:?}", t.elapsed());
+        tokio::time::sleep(Duration::from_millis(500)).await;
+        assert!(matches!(sup.statuses()[0].state, BotState::Running { .. }), "still launched with the old settings");
+        sup.shutdown_all().await;
+    }
+
+    #[tokio::test]
+    async fn rename_during_backoff_keeps_waiting() {
+        let dir = tempfile::tempdir().unwrap();
+        let spec = cmd_spec("name", &["/c", "exit 1"]);
+        let (sup, rx) = channel_supervisor(&dir, spec.clone());
+        sup.start("name").unwrap();
+        wait_for(&rx, |s| matches!(s, BotState::Backoff { .. }));
+        sup.upsert(BotSpec { name: "renamed".into(), autostart: false, ..spec });
+        tokio::time::sleep(Duration::from_millis(500)).await;
+        assert!(matches!(sup.statuses()[0].state, BotState::Backoff { .. }));
+        sup.shutdown_all().await;
+    }
+
+    #[tokio::test]
+    async fn edit_while_running_is_flagged_until_restart() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut spec = cmd_spec("run", &["/c", "ping -n 60 127.0.0.1 >nul"]);
+        let (sup, rx) = channel_supervisor(&dir, spec.clone());
+        sup.start("run").unwrap();
+        assert!(!wait_for(&rx, |s| matches!(s, BotState::Running { .. })).needs_restart);
+        spec.env.push(env("TOKEN", "new"));
+        sup.upsert(spec);
+        assert!(sup.statuses()[0].needs_restart);
+        sup.restart("run").await.unwrap();
+        wait_for(&rx, |s| *s == BotState::Stopped);
+        wait_for(&rx, |s| matches!(s, BotState::Running { .. }));
+        assert!(!sup.statuses()[0].needs_restart);
+        sup.shutdown_all().await;
+    }
+
+    #[tokio::test]
+    async fn missing_value_blocks_start_and_says_which() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut spec = cmd_spec("token", &["/c", "exit 0"]);
+        spec.env = vec![env("DISCORD_TOKEN", "")];
+        let (sup, _rx) = channel_supervisor(&dir, spec.clone());
+        assert!(sup.start("token").unwrap_err().contains("DISCORD_TOKEN"));
+        let status = sup.statuses().remove(0);
+        assert_eq!(status.state, BotState::Stopped);
+        assert_eq!(status.last_error.as_deref(), Some("還沒填 DISCORD_TOKEN"));
+        spec.env[0].value = "x".into();
+        sup.upsert(spec);
+        sup.start("token").expect("the blocked start must not occupy the slot");
+        sup.shutdown_all().await;
+    }
+
+    /// Slow (waits out 3 + 6 + 12 + 24 s): `cargo test -- --ignored`.
+    #[tokio::test]
+    #[ignore]
+    async fn fifth_failure_in_a_row_notifies() {
+        let dir = tempfile::tempdir().unwrap();
+        let (tx, rx) = mpsc::sync_channel(4);
+        let mut spec = cmd_spec("bad", &[]);
+        spec.exe = dir.path().join("nope.exe");
+        let sup = Supervisor::new(Arc::new(FailingSink(tx)), dir.path().to_path_buf(), &[spec]);
+        let t = Instant::now();
+        sup.start("bad").unwrap();
+        assert_eq!(rx.recv_timeout(Duration::from_secs(55)).unwrap(), "bad: 找不到執行檔");
+        assert!(t.elapsed() >= Duration::from_secs(44));
+        assert!(matches!(sup.statuses()[0].state, BotState::Backoff { .. }), "retrying must go on");
+        sup.shutdown_all().await;
     }
 
     fn cmd_spec(id: &str, args: &[&str]) -> BotSpec {

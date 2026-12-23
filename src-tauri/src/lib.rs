@@ -12,6 +12,8 @@ use std::sync::Arc;
 
 use tauri::{AppHandle, Emitter, Manager, RunEvent, WindowEvent};
 
+use tauri_plugin_notification::NotificationExt;
+
 use app_state::AppState;
 use supervisor::{EventSink, LogEvent, StateEvent, Supervisor};
 
@@ -27,6 +29,15 @@ impl EventSink for TauriSink {
     fn on_log(&self, event: LogEvent) {
         let _ = self.0.emit(EVENT_BOT_LOG, event);
     }
+    fn on_failing(&self, name: &str, reason: &str) {
+        let _ = self
+            .0
+            .notification()
+            .builder()
+            .title(format!("「{name}」一直開不起來"))
+            .body(format!("{reason}。會繼續自動重試。"))
+            .show();
+    }
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -40,6 +51,7 @@ pub fn run() {
                 .build(),
         )
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_opener::init())
         .setup(|app| {
             config::migrate_legacy_dir();
@@ -53,7 +65,7 @@ pub fn run() {
             for bot in cfg.bots.iter().filter(|b| b.autostart) {
                 let _ = supervisor.start(&bot.id);
             }
-            app.manage(AppState { supervisor, startup_notice: notice, persist_lock: Default::default() });
+            app.manage(AppState { supervisor, startup_notice: notice, edit_lock: Default::default() });
             tray::setup(app.handle())?;
             if !autostart::launched_minimized() {
                 tray::show_main(app.handle());
@@ -83,6 +95,7 @@ pub fn run() {
             commands::get_host_autostart,
             commands::set_host_autostart,
             commands::open_logs_dir,
+            commands::open_log_file,
             commands::open_settings,
             commands::config_path,
         ])

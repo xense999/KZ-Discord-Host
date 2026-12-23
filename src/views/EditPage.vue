@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, reactive, ref } from "vue";
+import { computed, reactive, ref, watch } from "vue";
 import { open } from "@tauri-apps/plugin-dialog";
 import { useBotsStore } from "../stores/bots";
 import type { Page } from "../stores/bots";
@@ -11,6 +11,13 @@ const store = useBotsStore();
 const draft = props.page.draft;
 const form = reactive<BotSpec>({ ...draft, env: draft.env.map((e) => ({ ...e })) });
 const revealed = ref<boolean[]>(draft.env.map(() => false));
+
+const saved = JSON.stringify(form);
+watch(form, () => (store.editDirty = JSON.stringify(form) !== saved));
+
+function leave() {
+  if (store.mayLeaveEdit()) store.home();
+}
 
 const missingSecrets = computed(() => form.env.filter((e) => e.name.trim() && !e.value).map((e) => e.name.trim()));
 
@@ -37,9 +44,9 @@ async function save() {
   // Arguments and working directory are not editable here (exe bots only);
   // values that came from bot.toml ride along unchanged in `form`.
   const spec: BotSpec = { ...form, name: form.name.trim(), exe: form.exe.trim(), env };
-  const saved = await store.upsert(spec);
-  if (!saved) return;
-  await store.select(saved.id);
+  const stored = await store.upsert(spec);
+  if (!stored) return;
+  await store.select(stored.id);
   store.home();
 }
 </script>
@@ -47,7 +54,7 @@ async function save() {
 <template>
   <section class="card page">
     <div class="card-head">
-      <button class="back" data-tip="不儲存，回到清單" aria-label="返回" @click="store.home()">
+      <button class="back" data-tip="不儲存，回到清單" aria-label="返回" @click="leave">
         <svg viewBox="0 0 12 12" width="14" height="14" aria-hidden="true">
           <path d="M7.5 2.5 4 6l3.5 3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
         </svg>
@@ -63,13 +70,13 @@ async function save() {
         <div class="set-row">
           <span class="set-title fixed">名稱</span>
           <input v-model="form.name" type="text" class="path-input" placeholder="顯示在清單上的名字" spellcheck="false" />
-          <span class="set-title">開啟時自啟</span>
+          <span class="set-title">隨程式啟動</span>
           <button
             class="pill-switch"
             role="switch"
             :class="{ on: form.autostart }"
             :aria-checked="form.autostart"
-            :data-tip="form.autostart ? '開啟程式時自動啟動：開' : '開啟程式時自動啟動：關'"
+            :data-tip="form.autostart ? '隨程式啟動：開' : '隨程式啟動：關'"
             @click="form.autostart = !form.autostart"
           >
             <span class="pill-knob"></span>
@@ -111,7 +118,7 @@ async function save() {
     </div>
 
     <div class="foot">
-      <button data-tip="不儲存，回到清單" @click="store.home()">返回</button>
+      <button data-tip="不儲存，回到清單" @click="leave">返回</button>
       <button class="primary" @click="save">儲存</button>
     </div>
   </section>

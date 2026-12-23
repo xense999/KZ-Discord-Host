@@ -3,7 +3,7 @@ import { computed } from "vue";
 import { open } from "@tauri-apps/plugin-dialog";
 import { useBotsStore } from "../stores/bots";
 import { emptySpec } from "../types";
-import { useNow, stateText } from "../status";
+import { useNow, statusText } from "../status";
 import BotDetail from "../components/BotDetail.vue";
 import EditPage from "./EditPage.vue";
 
@@ -18,22 +18,33 @@ function stateOf(id: string) {
 const activeId = computed(() => (store.page.kind === "edit" ? store.page.draft.id : store.selectedId));
 
 // Clicking the open bot again collapses the window. Picking a bot while the
-// edit form is open leaves the form without saving, like 返回.
+// edit form is open leaves the form, like 返回.
 function pick(id: string) {
+  if (!store.mayLeaveEdit()) return;
   const collapse = store.page.kind === "home" && store.selectedId === id;
   store.home();
   void store.select(collapse ? null : id);
 }
 
 function addBot() {
+  if (!store.mayLeaveEdit()) return;
   store.edit("新增 bot", emptySpec());
 }
 
 async function importFolder() {
+  if (!store.mayLeaveEdit()) return;
   const dir = await open({ directory: true, multiple: false, title: "選擇有 bot.toml 的資料夾" });
   if (typeof dir !== "string") return;
   const spec = await store.importFolder(dir);
-  if (spec) store.edit(`匯入「${spec.name}」`, spec);
+  if (!spec) return;
+  // The same exe twice would log in with one token twice; open the existing bot instead.
+  const existing = store.bots.find((b) => b.exe.toLowerCase() === spec.exe.toLowerCase());
+  if (existing) {
+    store.edit(`編輯「${existing.name}」`, JSON.parse(JSON.stringify(existing)));
+    store.notice = `這個資料夾已經加過了，這是原本的「${existing.name}」`;
+    return;
+  }
+  store.edit(`匯入「${spec.name}」`, spec);
 }
 </script>
 
@@ -53,9 +64,9 @@ async function importFolder() {
           @click="pick(bot.id)"
         >
           <span class="dot" :class="`dot-${stateOf(bot.id).kind}`"></span>
-          <div class="sideitem-text">
+          <div class="sideitem-text" :data-tip="store.statuses[bot.id]?.last_error || undefined">
             <span class="sideitem-main">{{ bot.name }}</span>
-            <span class="sideitem-sub">{{ stateText(stateOf(bot.id), now) }}</span>
+            <span class="sideitem-sub">{{ statusText(store.statuses[bot.id], now) }}</span>
           </div>
         </div>
         <p v-if="store.bots.length === 0" class="empty">還沒有任何 bot。有 bot.toml 的按「匯入」，其他的按「新增」手動填。</p>

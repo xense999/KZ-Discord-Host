@@ -15,9 +15,9 @@ const bots = q.get("empty") ? [] : [
   bot("3", "測試用 bot", "C:\\bots\\test\\bot.exe", false, []),
 ];
 const st = [
-  { id: "1", restarts: 2, state: { kind: "running", pid: 4312, since_ms: now - 93780000 } },
-  { id: "2", restarts: 1, state: { kind: "backoff", until_ms: now + 24000, attempt: 3 } },
-  { id: "3", restarts: 0, state: { kind: "stopped" } },
+  { id: "1", restarts: 2, last_error: null, needs_restart: true, state: { kind: "running", pid: 4312, since_ms: now - 93780000 } },
+  { id: "2", restarts: 1, last_error: "bot 自己結束（代碼 1）", needs_restart: false, state: { kind: "backoff", until_ms: now + 24000, attempt: 3 } },
+  { id: "3", restarts: 0, last_error: "還沒填 DISCORD_TOKEN", needs_restart: false, state: { kind: "stopped" } },
 ];
 const L = (s, stream, line) => ({ ts: "2026-12-23T14:02:" + s + ".000", stream, line });
 const tail = [L("01", "system", "已啟動（pid 4312）"), L("02", "stdout", "Bot Ready: Xense#4821"), L("02", "stdout", "已註冊 4 個指令"),
@@ -26,13 +26,14 @@ let cb = 0;
 window.__TAURI_INTERNALS__ = {
   metadata: { currentWindow: { label: q.get("win") || "main" }, currentWebview: { label: q.get("win") || "main" } },
   transformCallback: () => ++cb,
-  invoke: async (cmd) => ({ list_bots: bots, list_status: st, get_log_tail: tail, get_host_autostart: true, startup_notice: q.get("notice"),
+  invoke: async (cmd) => ({ "plugin:dialog|open": "C:\\bots\\xense", import_bot_folder: { ...bots[0], id: "new" }, list_bots: bots, list_status: st, get_log_tail: tail, get_host_autostart: true, startup_notice: q.get("notice"),
     config_path: "C:\\Users\\me\\AppData\\Roaming\\KZ Discord Host\\config.json",
     "plugin:window|inner_size": { width: innerWidth, height: innerHeight }, "plugin:window|scale_factor": 1 })[cmd] ?? null,
 };
 window.__TAURI_EVENT_PLUGIN_INTERNALS__ = { unregisterListener: () => {} };
 addEventListener("load", () => (q.get("click") || "").split(",").filter(Boolean).forEach((c, n) =>
-  setTimeout(() => { const [s, i] = c.split("@"); document.querySelectorAll(s)[+(i || 0)]?.click(); }, 400 + n * 300)));
+  setTimeout(() => { const [s, i] = c.split("@"); const el = document.querySelectorAll(s)[+(i || 0)];
+    if (el?.tagName === "INPUT") { el.value += "!"; el.dispatchEvent(new Event("input")); } else el?.click(); }, 400 + n * 300)));
 </script></head>
 <body><div id="app"></div><script type="module" src="/src/main.ts"></script></body>
 </html>

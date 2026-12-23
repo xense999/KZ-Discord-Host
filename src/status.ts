@@ -1,5 +1,5 @@
 import { onBeforeUnmount, onMounted, ref, type Ref } from "vue";
-import type { BotState } from "./types";
+import type { BotState, StateEvent } from "./types";
 
 /** A clock ticking once a second, for uptime and backoff countdowns. */
 export function useNow(): Ref<number> {
@@ -21,8 +21,7 @@ function duration(ms: number): string {
   return `${sec} 秒`;
 }
 
-/** One short line per state; the list and the detail panel both use it. */
-export function stateText(state: BotState, now: number): string {
+function stateText(state: BotState, now: number): string {
   switch (state.kind) {
     case "running":
       return `執行中 · ${duration(now - state.since_ms)}`;
@@ -35,4 +34,14 @@ export function stateText(state: BotState, now: number): string {
     default:
       return "已停止";
   }
+}
+
+/** One line for the list and the detail panel: the state, plus the failure reason or that an edit is waiting for a restart. */
+export function statusText(status: StateEvent | undefined, now: number): string {
+  if (!status) return "已停止";
+  const text = stateText(status.state, now);
+  const failed = status.state.kind === "backoff" || status.state.kind === "stopped";
+  if (failed && status.last_error) return `${text} · ${status.last_error}`;
+  if (status.needs_restart) return `${text} · 新設定重開後生效`;
+  return text;
 }

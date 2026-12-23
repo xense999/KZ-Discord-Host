@@ -76,6 +76,21 @@ impl BotSpec {
         Ok(())
     }
 
+    /// Names of listed variables that still have no value.
+    pub fn missing_env(&self) -> Vec<&str> {
+        self.env.iter().filter(|v| !v.name.is_empty() && v.value.is_empty()).map(|v| v.name.as_str()).collect()
+    }
+
+    /// True when both definitions would launch the same process. Name,
+    /// autostart and hints do not matter to a bot that is already running.
+    pub fn launches_same(&self, other: &Self) -> bool {
+        let env = |s: &Self| s.env.iter().map(|v| (v.name.clone(), v.value.clone())).collect::<Vec<_>>();
+        self.exe == other.exe
+            && self.args == other.args
+            && self.effective_cwd() == other.effective_cwd()
+            && env(self) == env(other)
+    }
+
     /// Working directory used when spawning: explicit `cwd`, else the exe folder.
     pub fn effective_cwd(&self) -> Option<PathBuf> {
         self.cwd
