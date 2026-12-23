@@ -71,27 +71,35 @@ function stamp(ts: string): string {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 0 16px 0 20px;
+  padding: 0 20px 0 24px;
 }
+/* 16 + a card of the list + 16: its middle is on the line of the first card. */
 .top {
-  height: 60px;
+  height: 96px;
   border-bottom: 1px solid var(--line);
 }
 .top :deep(.lamp) {
-  margin-right: 8px;
+  margin-right: 10px;
+}
+.top :deep(b) {
+  font-size: 20px;
+}
+.top :deep(.trouble) {
+  font-size: 14px;
 }
 .top .btn {
-  min-width: 60px;
+  height: 36px;
+  min-width: 64px;
 }
 .tools {
-  height: 52px;
+  height: 60px;
 }
 .tools .btn {
   height: 32px;
 }
 .help {
   flex: none;
-  margin: 0 16px 8px 20px;
+  margin: 0 20px 10px 24px;
   font-size: 14px;
   color: var(--text-dim);
 }
@@ -107,7 +115,7 @@ function stamp(ts: string): string {
 .line {
   display: grid;
   grid-template-columns: 84px 1fr;
-  padding: 5px 4px 5px 20px;
+  padding: 5px 8px 5px 24px;
   font-size: 14px;
 }
 .line:hover {
