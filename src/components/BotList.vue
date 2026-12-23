@@ -58,7 +58,7 @@ watch(
 <style scoped>
 .left {
   flex: none;
-  width: 396px;
+  width: 340px;
   display: flex;
   flex-direction: column;
 }
@@ -68,14 +68,14 @@ watch(
   display: flex;
   flex-direction: column;
   gap: 8px;
-  padding: 16px 0 14px 16px;
+  padding: 14px 0 12px 16px;
 }
 .bots::-webkit-scrollbar-track {
-  margin-block: 14px;
+  margin-block: 12px;
 }
 .bot {
   flex: none;
-  height: 52px;
+  height: 50px;
   display: flex;
   align-items: center;
   gap: 13px;
@@ -111,11 +111,11 @@ watch(
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 8px;
-  padding: 16px;
+  padding: 12px 16px;
   border-top: 1px solid var(--line);
 }
 .foot .btn {
-  height: 42px;
+  height: 38px;
   font-size: 15px;
   border-radius: var(--radius);
 }

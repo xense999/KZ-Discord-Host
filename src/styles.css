@@ -287,7 +287,7 @@ button:disabled {
   display: flex;
   align-items: center;
   gap: 9px;
-  padding: 0 18px;
+  padding: 0 16px;
   font-size: 16px;
   font-weight: 700;
   line-height: 1;
@@ -312,10 +312,10 @@ button:disabled {
 /* One setting: name and hint on the left, control on the right. */
 .row {
   display: grid;
-  grid-template-columns: 1fr 240px;
+  grid-template-columns: 1fr 220px;
   align-items: center;
   gap: 2px 16px;
-  padding: 11px 18px;
+  padding: 9px 16px;
 }
 .row:not([hidden]) ~ .row {
   border-top: 1px solid var(--line);

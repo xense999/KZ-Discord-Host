@@ -218,7 +218,7 @@ watch(missing, (n) => n || (onlyMissing.value = false));
 
 // Fixed sizes: the window must not jump while switching categories.
 watch(
-  () => (many.value ? [780, 600] : [780, 500]),
+  () => (many.value ? [680, 540] : [680, 440]),
   ([w, h], was) => {
     if (w !== was?.[0] || h !== was[1]) void win.setSize(new LogicalSize(w, h));
   },
@@ -347,7 +347,7 @@ const exeName = computed(() => draft.value?.exe.split(/[\\/]/).pop() ?? "");
 }
 .categories {
   flex: none;
-  width: calc(188px + var(--scrollbar));
+  width: calc(166px + var(--scrollbar));
   margin-right: calc(-1 * var(--scrollbar));
   padding: 14px 0 14px 16px;
   display: flex;
@@ -356,7 +356,7 @@ const exeName = computed(() => draft.value?.exe.split(/[\\/]/).pop() ?? "");
 }
 .categories button {
   flex: none;
-  height: 40px;
+  height: 36px;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -396,26 +396,26 @@ const exeName = computed(() => draft.value?.exe.split(/[\\/]/).pop() ?? "");
   flex: none;
 }
 .none {
-  padding: 14px 18px;
+  padding: 14px 16px;
   color: var(--text-dim);
 }
 .more {
   display: flex;
   gap: 18px;
-  margin-left: 18px;
+  margin-left: 17px;
 }
 /* Below the title bar, which keeps working. */
 .veil {
   position: absolute;
-  inset: 44px 0 0;
+  inset: 40px 0 0;
   z-index: 50;
   display: grid;
   place-items: center;
   background: rgb(0 0 0 / 0.5);
 }
 .ask {
-  width: 360px;
-  padding: 24px;
+  width: 340px;
+  padding: 20px;
   border-color: var(--line-strong);
   box-shadow: var(--shadow-float);
 }
@@ -432,10 +432,10 @@ const exeName = computed(() => draft.value?.exe.split(/[\\/]/).pop() ?? "");
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 8px;
-  margin-top: 22px;
+  margin-top: 18px;
 }
 .answers .btn {
-  height: 38px;
+  height: 36px;
   font-size: 15px;
 }
 </style>

@@ -1,9 +1,9 @@
 import { LogicalSize, PhysicalPosition, currentMonitor, getCurrentWindow } from "@tauri-apps/api/window";
 
-/** The main window's two sizes: 12 + list 396 + 12, and open + panel 528 + 12. tauri.conf.json starts it narrow. */
-const NARROW = 420;
-const WIDE = 960;
-const HEIGHT = 640;
+/** The main window's two sizes: 10 + list 340 + 10, and open + panel 450 + 10. tauri.conf.json starts it narrow. */
+const NARROW = 360;
+const WIDE = 820;
+const HEIGHT = 520;
 
 const win = getCurrentWindow();
 let grown = false;

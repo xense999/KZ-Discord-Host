@@ -10,9 +10,10 @@ const on = defineModel<boolean>({ required: true });
 
 <style scoped>
 .toggle {
-  width: 64px;
+  width: 58px;
+  height: 32px;
   padding: 0;
-  font-size: 16px;
+  font-size: 15px;
 }
 .toggle:not(.on) {
   color: var(--text-dim);

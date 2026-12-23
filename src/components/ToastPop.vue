@@ -29,7 +29,7 @@ watch(text, (msg) => {
 <style scoped>
 .toast {
   position: absolute;
-  top: 56px;
+  top: 50px;
   left: 50%;
   z-index: 150;
   transform: translateX(-50%);

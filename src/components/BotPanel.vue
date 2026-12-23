@@ -52,7 +52,7 @@ function stamp(ts: string): string {
 .panel {
   position: relative;
   flex: none;
-  width: 528px;
+  width: 450px;
   display: flex;
   flex-direction: column;
 }
@@ -61,32 +61,33 @@ function stamp(ts: string): string {
   display: flex;
   align-items: center;
   gap: 8px;
-  height: 72px;
-  padding: 0 20px 0 24px;
+  height: 64px;
+  padding: 0 16px 0 20px;
   border-bottom: 1px solid var(--line);
 }
 .top :deep(.lamp) {
   margin-right: 10px;
 }
 .top :deep(b) {
-  font-size: 18px;
+  font-size: 17px;
 }
 .top :deep(.trouble) {
-  font-size: 14px;
+  font-size: 13.5px;
 }
-/* The size of v1.0.0; every wording has two characters, so none moves. */
+/* Every wording has two characters, so none moves. */
 .btn {
-  width: 64px;
+  width: 58px;
+  height: 32px;
   padding: 0;
-  font-size: 16px;
+  font-size: 15px;
 }
 /* Floats over the log, on the line of the buttons under the list. */
 .settings {
   position: absolute;
-  right: 20px;
-  bottom: 16px;
-  width: 42px;
-  height: 42px;
+  right: 16px;
+  bottom: 12px;
+  width: 38px;
+  height: 38px;
   display: grid;
   place-items: center;
   background: var(--item);
@@ -98,14 +99,14 @@ function stamp(ts: string): string {
 }
 .help {
   flex: none;
-  padding: 12px 20px 0 24px;
+  padding: 10px 16px 0 20px;
   font-size: 14px;
   color: var(--text-dim);
 }
 .lines {
   flex: 1;
   /* The last line can be scrolled clear of the floating button. */
-  padding: 10px 0 74px;
+  padding: 8px 0 60px;
   user-select: text;
   cursor: text;
 }
@@ -114,8 +115,8 @@ function stamp(ts: string): string {
 }
 .line {
   display: grid;
-  grid-template-columns: 84px 1fr;
-  padding: 5px 8px 5px 24px;
+  grid-template-columns: 74px 1fr;
+  padding: 4px 4px 4px 20px;
   font-size: 14px;
 }
 .line:hover {
