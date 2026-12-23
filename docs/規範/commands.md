@@ -7,20 +7,25 @@
 
 前端可以 invoke 下列命令：
 
-- bot 清單：`list_bots`、`list_status`、`upsert_bot`、`remove_bot`、`import_bot_folder`
-- bot 操作：`start_bot`、`stop_bot`、`restart_bot`
+- bot 清單：`list_bots`、`list_status`、`upsert_bot`、`remove_bot`
+- bot 設定：`draft_bot`、`change_exe`、`sync_bot`、`check_env`
+- bot 操作：`start_bot`、`stop_bot`、`restart_bot`、`get_history`
 - 紀錄：`get_log_tail`、`open_log_file`、`open_logs_dir`
-- 管家：`startup_notice`、`get_host_autostart`、`set_host_autostart`、`open_settings`、`config_path`
+- 管家：`startup_notice`、`get_host_autostart`、`set_host_autostart`、`get_notify_failing`、`set_notify_failing`、`config_path`
+- 視窗：`open_settings`、`open_bot_window`
 
 後端發出下列事件。`lib.rs` 定義事件名稱的常數。
 
 - `bot-state` 的內容是 `StateEvent`。
 - `bot-log` 的內容是 `LogEvent`。
+- `bots-changed` 沒有內容。bot 清單改變後，後端發出 `bots-changed`。
+
+`tray.rs` 定義開啟視窗的事件。`docs/規範/tray.md` 列出這些事件。
 
 ## 單一來源
 
-- `AppState { supervisor, startup_notice, edit_lock }` 定義在 `app_state.rs`。
-- 只有 `AppState::upsert` 與 `AppState::remove` 可以改變 bot 清單並存檔。
+- `AppState` 定義在 `app_state.rs`。
+- 只有 `AppState` 的 `upsert`、`remove`、`sync` 與 `set_notify_failing` 可以改變設定並存檔。
 
 ## 不變量
 
@@ -28,6 +33,7 @@
 - `AppState::upsert` 與 `AppState::remove` 先寫入 `config.json`。寫入成功後，AppState 才改變 Supervisor。寫入失敗時，清單保持原樣。
 - `edit_lock` 使清單的改動依序執行。2 個存檔不會同時寫入同一個 `.tmp` 檔。
 - `BotSpec::normalize()` 驗證欄位。`BotSpec::normalize()` 也補上 id。命令不自行驗證。
+- `sync_bot` 使用 exe 旁邊的 `bot.toml` 更新一個 bot。管家啟動時，也為每個 bot 執行相同的動作。
 - 紀錄檔不存在時，`open_log_file` 回傳錯誤。
 
 ## 禁止

@@ -5,20 +5,23 @@
 
 ## 公開介面
 
-- 型別 `Config { schema_version, bots }`。
+- 型別 `Config { schema_version, bots, notify_failing }`。
 - 型別 `BotSpec { id, name, exe, args, cwd?, env, autostart }`。
-- 型別 `EnvVar { name, value, secret, description? }`。
+- 型別 `EnvVar`。`EnvVar` 包含名稱、值，以及 `bot.toml` 對該變數的說明。
+- 型別 `EnvKind { Text | Secret | Id | Number | Toggle | Choice }`。
+- `EnvVar::problem()` 回傳該值不能使用的原因。
 - `load(path) -> Result<Config, ConfigError>` 讀取設定檔。
 - `load_or_back_up(path) -> (Config, Option<String>)` 供啟動時使用。
 - `save(path, &Config)` 寫入設定檔。
-- `app_dir()`、`config_path()` 與 `logs_dir()` 回傳 `%APPDATA%\KZ Discord Host\` 下的路徑。
+- `app_dir()`、`config_path()`、`history_path()` 與 `logs_dir()` 回傳 `%APPDATA%\KZ Discord Host\` 下的路徑。
 - `ensure_logs_dir() -> io::Result<PathBuf>` 建立並回傳 log 資料夾。
 - `migrate_legacy_dir()` 把舊資料夾 `%APPDATA%\KZ Bot Host\` 搬到新位置。
 - `BotSpec` 提供下列方法：
   - `new_id()`
   - `normalize() -> Result<(), String>`
   - `effective_cwd()`
-  - `missing_env()` 回傳沒有值的環境變數名稱。
+  - `problems()` 回傳需要修正的環境變數數量。
+  - `problem_text()` 用一個句子寫出需要修正的環境變數。
   - `launches_same(&other)` 判斷 2 個定義會不會啟動相同的程序。
 
 ## 單一來源
@@ -46,9 +49,19 @@
 
 ### BotSpec
 
-- `normalize` 移除名稱前後的空白。名稱是空白時，`normalize` 回傳錯誤。exe 是空白時，`normalize` 回傳錯誤。id 是空白時，`normalize` 補上 id。
-- `launches_same` 比較 exe、args、cwd，以及環境變數的名稱與值。`launches_same` 不比較 bot 名稱與 `autostart`。
+- `normalize` 移除名稱前後的空白。名稱是空白時，`normalize` 回傳錯誤。exe 是空白時，`normalize` 回傳錯誤。id 是空白時，`normalize` 補上 id。`normalize` 刪除沒有名稱的環境變數。`normalize` 把 `is_new` 設為 false。
+- `launches_same` 比較 exe、args、cwd，以及環境變數的名稱與值。`launches_same` 忽略空白的環境變數與順序。`launches_same` 不比較 bot 名稱與 `autostart`。
+
+### 環境變數的檢查
+
+- `Id` 是 17 到 20 位數字。
+- `Number` 是 `min` 到 `max` 的整數。
+- `Toggle` 是 `true` 或 `false`。
+- `Choice` 是 `options` 的其中一個。
+- 空白的必填變數有問題。空白的選填變數沒有問題。
 
 ## 禁止
+
+- 不在前端重寫檢查規則。改用 `check_env` 命令。
 
 - 不在其他模組自行組合 AppData 路徑。改為呼叫本模組的路徑函式。

@@ -18,7 +18,7 @@
   - `shutdown_all()`
 - `EventSink` trait 有 `on_state`、`on_log` 與 `on_failing` 3 個方法。Tauri 端用 emit 實作 `EventSink`。測試用 channel 實作 `EventSink`。
 - 型別 `BotState { Stopped | Starting | Running{pid,since_ms} | Backoff{until_ms,attempt} | Stopping }`。
-- 型別 `StateEvent { id, state, restarts, last_error, needs_restart }`。
+- 型別 `StateEvent { id, state, restarts, last_error, needs_restart, problems }`。
 - 型別 `LogEvent`。
 - 函式 `backoff_delay(attempt)`。
 - 常數 `BACKOFF_BASE`、`BACKOFF_MAX`、`STABLE_AFTER` 與 `NOTIFY_AFTER`。
@@ -35,7 +35,7 @@
 
 - 1 個 bot 同時最多有 1 個 `Run`。
 - bot 已經有 `Run` 時，`start` 回傳 Err。
-- 環境變數沒有值時，`start` 回傳 Err。Err 寫出缺少的名稱。
+- `BotSpec::problem_text()` 有內容時，`start` 回傳 Err。Err 寫出需要修正的環境變數。
 - `stop` 進行中，`Run` 仍然占住 Slot。這時 `start` 回傳 Err。task 結束後，Supervisor 才釋放 Slot。
 - `stop` 等待 task 結束。等待時間超過 10 s 時，Supervisor 對 task 執行 abort。abort 使 Job 被 drop。Windows 因此終止整棵程序樹。
 - 使用者執行 `stop` 後，Supervisor 不自動重開 bot。
