@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>久世 Discord Host 重新設計 v9：只看燈號</title>
+<style>
+* { box-sizing: border-box; }
+body { margin: 0; min-height: 100vh; background: #5d6877; font: 15px/1.5 "Microsoft JhengHei UI", "Microsoft JhengHei", sans-serif; font-variant-numeric: tabular-nums; -webkit-font-smoothing: antialiased; }
+button, input { font: inherit; color: inherit; } button { padding: 0; text-align: left; background: none; border: 0; cursor: pointer; } button:disabled { cursor: default; opacity: .45; }
+h1, h2, p { margin: 0; font-size: inherit; } b { font-weight: 700; }
+
+/* picker */
+.pick { position: sticky; top: 0; z-index: 9; display: flex; flex-wrap: wrap; gap: 8px 22px; justify-content: center; align-items: center; padding: 10px 16px; background: #14181d; color: #dfe4ea; }
+.pick div { display: flex; gap: 4px; } .pick button { height: 34px; padding: 0 13px; border-radius: 8px; font-size: 14px; font-weight: 700; } .pick button:hover { background: #29313a; } .pick button.on { background: #e8edf3; color: #14181d; }
+.say { max-width: 1000px; margin: 0 auto; padding: 16px 16px 0; color: #fff; font-size: 16px; }
+.stage { padding: 16px 16px 40px; display: flex; justify-content: safe center; overflow-x: auto; }
+
+/* shared parts; every colour comes from the version's tokens */
+.w { position: relative; flex: none; width: var(--ww); height: var(--wh); display: flex; flex-direction: column; overflow: hidden; color: var(--ink); background: var(--page); border-radius: 14px; box-shadow: 0 0 0 1px var(--edge), 0 22px 50px rgb(0 0 0/.35); user-select: none; }
+.w :focus-visible { outline: 2px solid var(--ac); outline-offset: -2px; }
+.scr { min-height: 0; overflow-y: scroll; } .w ::-webkit-scrollbar { width: 10px; } .w ::-webkit-scrollbar-track { background: transparent; } .w ::-webkit-scrollbar-thumb { background: var(--line2); background-clip: content-box; border: 3px solid transparent; border-radius: 9px; } .w ::-webkit-scrollbar-thumb:hover { background-color: var(--dim); }
+.g { flex: 1; min-width: 0; } .ell { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .dim { color: var(--dim); } .w .bad:not(i):not(.grp):not(.chip) { color: var(--bad) !important; }
+.tb { flex: none; display: flex; align-items: center; height: 44px; padding: 0 6px 0 16px; background: var(--bar); color: var(--barink); } .tb > b { font-size: 16px; }
+.win { width: 40px; height: 32px; display: grid; place-items: center; border-radius: 8px; color: var(--barink); opacity: .75; } .win:hover { background: var(--hov); opacity: 1; } .win.x:hover { background: #d8453b; color: #fff; }
+.btn { flex: none; height: 34px; padding: 0 14px; font-size: 14px; font-weight: 700; text-align: center; white-space: nowrap; background: var(--btn); border: 1px solid var(--btnline); border-radius: var(--rs); transition: background .15s, border-color .15s; } .btn:not(:disabled):hover { background: var(--btnhov); } .btn:not(:disabled):active { transform: translateY(1px); }
+.btn.pri, .btn.on { color: var(--onac); background: var(--ac); border-color: var(--ac); } .btn.pri:not(:disabled):hover, .btn.on:hover { background: var(--ac2); } .btn.red { color: var(--bad); border-color: var(--bad); background: none; } .btn.red:hover { background: var(--badbg) !important; }
+.sw { position: relative; flex: none; width: 42px; height: 24px; border-radius: 99px; background: var(--swoff); transition: background .18s; } .sw::after { content: ""; position: absolute; top: 2px; left: 2px; width: 20px; height: 20px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgb(0 0 0/.3); transition: transform .18s; } .sw.on { background: var(--ac); } .sw.on::after { transform: translateX(18px); }
+.sw:hover { box-shadow: 0 0 0 4px var(--hov); }
+.in { width: 100%; min-width: 0; height: 34px; padding: 0 11px; background: var(--field); border: 1px solid var(--line2); border-radius: var(--rs); outline: 0; user-select: text; } .in:hover { border-color: var(--dim); } .in:focus { border-color: var(--ac); box-shadow: inset 0 0 0 1px var(--ac); } .in::placeholder { color: var(--dim); opacity: .8; }
+.ln { display: grid; grid-template-columns: 78px 1fr; padding: 5px calc(var(--px) - 10px) 5px var(--px); font-size: 14px; } .ln.who { grid-template-columns: 78px 120px 1fr; } .ln:hover { background: var(--hov); } .ln span:first-child, .ln.s span:last-child { color: var(--dim); } .ln.e span:last-child { color: var(--bad); } .ln span:last-child { overflow-wrap: anywhere; }
+.lk { flex: none; white-space: nowrap; font-weight: 700; color: var(--ac); font-size: 14px; } .lk:hover { text-decoration: underline; }
+
+/* settings window: categories on the left in every version */
+.set { width: 780px; height: 480px; } .setb { flex: 1; min-height: 0; display: flex; }
+.cats { flex: none; width: 200px; padding: 14px 0 14px 14px; display: flex; flex-direction: column; gap: 4px; } .cats button { display: flex; align-items: center; height: 40px; padding: 0 10px 0 12px; font-weight: 700; color: var(--dim); border-radius: var(--rs); } .cats button:hover { background: var(--hov); color: var(--ink); } .cats button.on { color: var(--onac); background: var(--ac); }
+.cats em { min-width: 22px; height: 22px; font: 700 12.5px/22px inherit; font-style: normal; font-size: 13px; line-height: 22px; text-align: center; border-radius: 99px; } .cats em.n { color: #fff; background: #d8453b; }
+.form { flex: 1; min-width: 0; padding: 14px 4px 14px 14px; } .form > div { background: var(--card); border: 1px solid var(--cardline); border-radius: var(--rc); overflow: hidden; box-shadow: var(--sh); }
+.f { display: grid; grid-template-columns: 1fr 240px; gap: 2px 16px; align-items: center; min-height: 62px; padding: 11px 16px; } .f + .f { border-top: 1px solid var(--line); } .f small { display: block; font-size: 13px; line-height: 1.4; color: var(--dim); } .f .c { display: flex; align-items: center; justify-content: flex-end; gap: 9px; } .f .m { grid-column: 2; font-size: 13px; font-weight: 700; color: var(--bad); }
+.sv { flex: none; display: flex; align-items: center; gap: 8px; height: 62px; padding: 0 14px; background: var(--card); border-top: 1px solid var(--line); } .sv .pri { min-width: 104px; }
+
+.v1 { --rs: 10px; --rc: 14px; --px: 16px; --bar: #0f1623; --barink: #e4e8f2; --page: #1d273b; --card: #222d45; --ink: #f1f4fa; --dim: #aab1c3; --line: rgb(255 255 255/.09); --line2: rgb(255 255 255/.2); --cardline: rgb(255 255 255/.07); --edge: rgb(255 255 255/.14); --ac: #86b8ff; --ac2: #a3c9ff; --onac: #12151d;  --bad: #ff8a80; --badbg: #43303f; --btn: rgb(255 255 255/.05); --btnhov: rgb(255 255 255/.12); --btnline: rgb(255 255 255/.18); --swoff: rgb(255 255 255/.2); --field: rgb(255 255 255/.05); --hov: rgb(255 255 255/.06); --sh: 0 10px 26px rgb(0 0 0/.22); --ksh: inset 0 1px 0 rgb(255 255 255/.06), 0 3px 8px rgb(0 0 0/.2); }
+.v1.lt { --bar: hsl(213 67% 90%); --barink: hsl(213 39% 12%); --page: hsl(213 72% 95%); --card: hsl(213 86% 99%); --ink: hsl(213 60% 13%); --dim: hsl(213 26% 38%); --line: hsl(213 50% 30%/.13); --line2: hsl(213 50% 30%/.28); --cardline: hsl(213 50% 30%/.1); --edge: hsl(213 50% 30%/.3); --ac: hsl(213 50% 43%); --ac2: hsl(213 50% 50%); --onac: #fff; --bad: #c42b20; --badbg: #fce6e3; --btn: #fff; --btnhov: hsl(213 60% 94%); --btnline: hsl(213 30% 30%/.3); --swoff: hsl(213 25% 70%); --field: #fff; --hov: hsl(213 60% 40%/.08); --sh: 0 8px 24px hsl(213 60% 30%/.09); --ksh: 0 2px 6px hsl(213 60% 30%/.12); }
+.v2 { --rs: 8px; --rc: 12px; --px: 16px; --bar: #e9eef4; --barink: #22303f; --page: #e4e9f0; --card: #fff; --hd: #f3f6fa; --ink: #162232; --dim: #4d5c6e; --line: #e3e9f0; --line2: #b7c3d1; --cardline: #cfd8e3; --edge: #a9b8c9; --ac: #4a75a6; --ac2: #5985b7; --acs: #e8eef7; --onac: #fff; --bad: #b23a2e; --badbg: #fbe7e4; --badline: #efc2bb; --btn: #fff; --btnhov: #eef3f9; --btnline: #c1ccd9; --swoff: #b7c3d1; --field: #fff; --hov: rgb(74 117 166/.09); --sh: 0 1px 3px rgb(30 50 80/.08); }
+.v2.dk { --bar: #111927; --barink: #e4e8f2; --page: #182132; --card: #222d43; --hd: #283550; --ink: #f1f4fa; --dim: #aab4c6; --line: #2f3c56; --line2: #51617f; --cardline: #34425e; --edge: #435271; --ac: #7ba9dc; --ac2: #93bbe8; --acs: #2c3f5d; --onac: #0f1724; --bad: #ff958a; --badbg: #462f3b; --badline: #7b4a50; --btn: #2a3751; --btnhov: #35456380; --btnline: #4a5a78; --swoff: #4d5c78; --field: #1c2639; --hov: rgb(255 255 255/.06); --sh: 0 4px 12px rgb(0 0 0/.2); }
+.v3 { --rs: 7px; --rc: 10px; --px: 14px; --bar: #101a1c; --barink: #e3ecec; --page: #172325; --card: #1e2d30; --ink: #ecf3f3; --dim: #9fb2b4; --line: rgb(220 255 255/.1); --line2: rgb(220 255 255/.22); --cardline: transparent; --edge: rgb(220 255 255/.16); --ac: #72c9c3; --ac2: #90dad4; --onac: #0c1a1b; --bad: #ff9178; --badbg: #45302d; --btn: rgb(220 255 255/.07); --btnhov: rgb(220 255 255/.14); --btnline: transparent; --swoff: rgb(220 255 255/.2); --field: rgb(220 255 255/.05); --hov: rgb(220 255 255/.06); --sh: none; }
+.v3.lt { --bar: #cfdedd; --barink: #12282a; --page: #eef4f3; --card: #fff; --ink: #12282a; --dim: #4c6668; --line: #d3dfde; --line2: #a6baba; --edge: #8ea8a8; --ac: #1f7a78; --ac2: #2a908d; --onac: #fff; --bad: #bf3d1f; --badbg: #fbe5df; --btn: #dfe9e8; --btnhov: #cfdddc; --swoff: #a9bcbc; --field: #fff; --hov: rgb(31 122 120/.09); }
+.v4 { --rs: 6px; --rc: 8px; --px: 24px; --bar: #26272a; --barink: #ececee; --page: #1b1c1e; --side: #212225; --card: #212225; --ink: #ededf0; --dim: #a3a5ab; --line: #323338; --line2: #505259; --cardline: #323338; --edge: #505259; --ac: #e9e9ec; --ac2: #fff; --onac: #1b1c1e; --bad: #ff8c7d; --badbg: #3a2826; --btn: #2d2e32; --btnhov: #3a3b40; --btnline: transparent; --swoff: #4a4c52; --field: #28292d; --hov: rgb(255 255 255/.05); --sh: none; }
+.v4.lt { --bar: #dcdde0; --barink: #1b1c1e; --page: #fff; --side: #f1f1f3; --card: #f6f6f8; --ink: #1b1c1e; --dim: #5d5f66; --line: #dfe0e4; --line2: #b3b5bb; --cardline: #dfe0e4; --edge: #8f9198; --ac: #26272a; --ac2: #45474c; --onac: #fff; --bad: #c2301f; --badbg: #fcebe8; --btn: #e6e7ea; --btnhov: #d8d9dd; --swoff: #b8bac0; --field: #fff; --hov: rgb(0 0 0/.05); }
+.v5 { --rs: 99px; --rc: 20px; --px: 20px; --bar: #17182a; --barink: #ebecf8; --page: #1f2036; --card: #2a2c47; --ink: #f1f1fb; --dim: #b1b3cc; --line: rgb(255 255 255/.09); --line2: rgb(255 255 255/.22); --cardline: transparent; --edge: rgb(255 255 255/.15); --ac: #9aa3ff; --ac2: #b2b9ff; --onac: #14152a; --bad: #ff9aa0; --badbg: #4a2f45; --btn: rgb(255 255 255/.09); --btnhov: rgb(255 255 255/.17); --btnline: transparent; --swoff: rgb(255 255 255/.2); --field: rgb(255 255 255/.06); --hov: rgb(255 255 255/.07); --sh: 0 6px 18px rgb(0 0 0/.18); }
+.v5.lt { --bar: #d9dbf3; --barink: #1b1d3a; --page: #eeeffa; --card: #fff; --ink: #1b1d3a; --dim: #575a7a; --line: #dfe0f0; --line2: #aeb1d0; --edge: #9ea2c8; --ac: #4f59c8; --ac2: #626cd8; --onac: #fff; --bad: #c22f45; --badbg: #fbe3e7; --btn: #e4e6f7; --btnhov: #d5d8f1; --swoff: #b5b8d4; --field: #fff; --hov: rgb(79 89 200/.09); --sh: 0 4px 14px rgb(40 45 110/.09); }
+.v6 { --rs: 10px; --rc: 14px; --px: 16px; --bar: #0f1623; --barink: #e4e8f2; --page: #182132; --card: #222d45; --ink: #f1f4fa; --dim: #aab1c3; --line: rgb(255 255 255/.09); --line2: rgb(255 255 255/.2); --cardline: transparent; --edge: rgb(255 255 255/.16); --ac: #86b8ff; --ac2: #a3c9ff; --onac: #12151d; --bad: #ff8a80; --badbg: #43303f; --btn: rgb(255 255 255/.06); --btnhov: rgb(255 255 255/.14); --btnline: rgb(255 255 255/.15); --swoff: rgb(255 255 255/.2); --field: rgb(255 255 255/.05); --hov: rgb(255 255 255/.06); --sh: 0 5px 14px rgb(0 0 0/.2); }
+.v6.lt { --bar: hsl(230 60% 91%); --barink: hsl(230 40% 16%); --page: hsl(230 65% 96%); --card: #fff; --ink: hsl(230 40% 16%); --dim: hsl(230 14% 41%); --line: hsl(230 35% 90%); --line2: hsl(230 22% 74%); --edge: hsl(230 25% 68%); --ac: hsl(225 55% 50%); --ac2: hsl(225 55% 57%); --onac: #fff; --bad: #c42b20; --badbg: #fce6e3; --btn: hsl(230 50% 97%); --btnhov: hsl(230 55% 92%); --btnline: hsl(230 25% 82%); --swoff: hsl(230 15% 72%); --field: #fff; --hov: hsl(230 60% 40%/.06); --sh: 0 3px 12px hsl(230 50% 40%/.12); }
+.w { --go: #35c46a; --stop: #e5484d; } .w.light { --go: #1fa653; --stop: #d6383d; }
+
+/* the lamp: breathing green = running, still red = not running */
+.lamp { position: relative; flex: none; width: var(--lz, 12px); height: var(--lz, 12px); border-radius: 50%; background: var(--stop); transition: background .3s; } .lamp.on { background: var(--go); }
+.lamp.on::after { content: ""; position: absolute; inset: 0; border-radius: 50%; box-shadow: 0 0 0 calc(var(--lz, 12px) * .4) color-mix(in srgb, var(--go) 32%, transparent), 0 0 calc(var(--lz, 12px) * 1.5) var(--go); animation: breathe 2.8s ease-in-out infinite; }
+@keyframes breathe { 0%, 100% { opacity: .08; } 50% { opacity: 1; } }
+.nm { flex: 1; min-width: 0; } .nm b, .nm small { display: block; line-height: 1.4; } .nm b { font-size: 16px; } .nm small { font-size: 13.5px; color: var(--bad); }
+.bar { flex: none; display: flex; align-items: center; gap: 8px; height: 62px; padding: 0 16px; background: var(--bar); color: var(--barink); border-top: 1px solid var(--line); } .bar .btn { height: 38px; padding: 0 18px; } .tb { border-bottom: 1px solid var(--line); }
+.tool { height: 30px; padding: 0 12px; border-radius: 8px; font-size: 14px; font-weight: 700; } .tool:hover { background: var(--hov); }
+.set .tb { gap: 12px; } .set .logs { display: flex; flex-direction: column; height: 100%; } .set .logs > header { flex: none; display: flex; justify-content: flex-end; gap: 8px; padding: 10px; border-bottom: 1px solid var(--line); } .set .logs > div { flex: 1; padding: 6px 0; } .set .cats hr { width: 100%; margin: 6px 0; border: 0; border-top: 1px solid var(--line); }
+
+/* 1 */ .L1 { --ww: 820px; --wh: 560px; } .L1 .m { flex: 1; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-content: start; padding: 16px 6px 16px 16px; }
+.L1 .c { height: 116px; display: flex; flex-direction: column; background: var(--card); border: 1px solid var(--cardline); border-radius: 14px; box-shadow: var(--sh); overflow: hidden; transition: border-color .15s, transform .15s; } .L1 .c:hover { border-color: var(--line2); transform: translateY(-1px); } .L1 .c > div { display: flex; align-items: center; gap: 13px; padding: 0 16px; } .L1 .c > div:first-child { flex: 1; } .L1 .c > div:last-child { height: 50px; border-top: 1px solid var(--line); background: var(--hov); } .L1 .c .btn { height: 32px; min-width: 84px; }
+/* 2 */ .L2 { --ww: 600px; --wh: 600px; } .L2 .m { flex: 1; min-height: 0; padding: 12px; display: flex; } .L2 .c { flex: 1; min-height: 0; display: flex; flex-direction: column; background: var(--card); border: 1px solid var(--cardline); border-radius: 12px; overflow: hidden; } .L2 .hd { flex: none; display: flex; align-items: center; height: 50px; padding: 0 12px 0 16px; font-weight: 700; background: var(--hd); border-bottom: 1px solid var(--line); } .L2 .l { flex: 1; padding: 12px 2px 6px 12px; }
+.L2 .r { display: flex; align-items: center; gap: 14px; height: 60px; margin-bottom: 7px; padding: 0 14px 0 18px; border: 1px solid var(--cardline); border-radius: 9px; transition: border-color .15s, background .15s; } .L2 .r:hover { border-color: var(--ac); background: var(--acs); }
+/* 3 */ .L3 { --ww: 860px; --wh: 600px; } .L3 .m { flex: 1; display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; align-content: start; padding: 20px 10px 20px 20px; } .L3 .c { height: 214px; display: flex; flex-direction: column; align-items: center; padding: 26px 12px 14px; background: var(--card); border-radius: 20px; box-shadow: var(--sh); --lz: 38px; transition: transform .18s; } .L3 .c:hover { transform: translateY(-3px); } .L3 .nm { flex: none; width: 100%; height: 48px; margin-top: 20px; text-align: center; } .L3 .c > div:last-child { width: 100%; margin-top: auto; display: flex; align-items: center; justify-content: space-between; padding: 0 4px; }
+/* 4 */ .L4 { --ww: 820px; --wh: 560px; } .L4 .m { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 1fr; } .L4 .k { min-height: 0; display: flex; flex-direction: column; } .L4 .k + .k { border-left: 1px solid var(--line); } .L4 .k > header { flex: none; display: flex; align-items: center; gap: 14px; height: 66px; padding: 0 20px 0 22px; font-size: 19px; font-weight: 700; --lz: 14px; } .L4 .k > header span:last-child { margin-left: auto; font-size: 24px; } .L4 .l { flex: 1; } .L4 .r { display: flex; align-items: center; gap: 12px; height: 60px; padding: 0 10px 0 22px; border-top: 1px solid var(--line); } .L4 .r:hover { background: var(--hov); } .L4 .none { padding: 26px 22px; color: var(--dim); }
+/* 5 */ .L5 { --ww: 720px; --wh: 560px; } .L5 .sum { flex: none; display: flex; align-items: center; gap: 8px; height: 84px; padding: 0 24px; } .L5 .sum h1 { font-size: 25px; } .L5 .l { flex: 1; border-top: 1px solid var(--line); } .L5 .r { display: grid; grid-template-columns: 34px 1fr auto auto; align-items: center; gap: 14px; height: 64px; padding: 0 14px 0 28px; border-bottom: 1px solid var(--line); --lz: 14px; } .L5 .r:hover { background: var(--hov); }
+/* 6 */ .L6 { --ww: 420px; --wh: 640px; } .L6 .m { flex: 1; padding: 14px 4px 14px 14px; } .L6 .c { display: flex; align-items: center; gap: 14px; height: 64px; margin-bottom: 8px; padding: 0 14px 0 18px; background: var(--card); border-radius: 14px; box-shadow: var(--sh); } .L6 .btn { height: 32px; } .L6 .tb b { flex: 1; text-align: center; font-size: 15px; padding-left: 24px; } .L6 .tb .tool { margin-left: -10px; padding: 0 10px; } .L6 .bar { padding: 0 14px; } .L6 .bar .btn { flex: 1; height: 42px; }
+.w.set { width: 780px; height: 500px; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } .lamp.on::after { animation: none; opacity: .7; } }
+</style>
+</head>
+<body>
+<div class="pick"><div id="pv"></div><div id="ps"></div><div id="pm"></div></div>
+<p class="say" id="say"></p>
+<div class="stage" id="stage"></div>
+<script>
+const $ = (s) => document.querySelector(s), $$ = (s) => document.querySelectorAll(s);
+// name, token class, default mode, note
+const VERS = [["管理器風格", "v1", "dk", "管理器的卡片：上半是燈號和名稱，下半是設定和開關，一排兩張。"], ["序號管理器風格", "v2", "lt", "序號管理器的框線卡片，一隻一列，由上往下看燈號最快。"], ["大燈", "v5", "dk", "燈放到最大，離螢幕遠一點也看得到哪隻沒開。"], ["左右分開", "v4", "dk", "開著的在左邊，沒開的在右邊。切換開關，bot 就會換到另一邊。"], ["一句話清單", "v3", "dk", "最上面先用一句話說幾隻開著、幾隻沒開，下面是清單。"], ["登入器風格", "v6", "dk", "小視窗，一隻 bot 一張卡片，擺在螢幕旁邊不佔位置。"]];
+const SCENES = [["main", "主畫面"], ["crowd", "很多隻"], ["set", "bot 設定"], ["log", "bot 紀錄"]];
+const S = { v: 0, scene: "main", back: "main", mode: VERS.map((v) => v[2]), sel: 0, cat: "頻道", err: false };
+const L = (t, k, m) => ({ t, k, m });
+const base = [
+  { n: "臨時語音", on: true, msg: "還有 1 項設定要填", fix: "頻道", full: true, log: [L("13:02:10", "", "小夜 開了頻道「小夜的房間」"), L("12:40:33", "", "頻道「阿哲的房間」沒人了，已刪除"), L("10:50:02", "", "Bot Ready"), L("10:50:01", "s", "已啟動")] },
+  { n: "Xense Bot", on: true, log: [L("13:55:41", "", "/quick_report 送出成功"), L("11:20:00", "e", "Interaction error: Unknown interaction"), L("09:40:18", "", "/filter 由 小夜 使用"), L("08:00:02", "", "Bot Ready: Xense"), L("08:00:01", "s", "已啟動")] },
+  { n: "音樂 bot", on: false, msg: "token 不對，登入不了", fix: "連線", log: [L("14:01:01", "e", "Client error: Invalid token"), L("14:01:00", "s", "已啟動")] },
+  { n: "抽獎 bot", on: false, log: [] }];
+const crowd = base.concat(Array.from({ length: 16 }, (_, i) => ({ n: `測試 bot ${i + 1}`, on: i % 4 !== 2, log: [L("12:10:00", "s", "已啟動")] })));
+const bots = () => ((S.scene === "crowd" || S.back === "crowd") ? crowd : base);
+const lamp = (on) => `<span class="lamp ${on ? "on" : ""}" role="img" aria-label="${on ? "執行中" : "沒有執行"}"></span>`;
+const sw = (b, i) => `<button class="sw ${b.on ? "on" : ""}" role="switch" aria-checked="${b.on}" aria-label="執行 ${b.n}" data-a="tog" data-i="${i}"></button>`;
+const nm = (b) => `<div class="nm"><b class="ell">${b.n}</b>${b.msg ? `<small class="ell">${b.msg}</small>` : ""}</div>`;
+const setB = (b, i) => `<button class="btn" data-a="set" data-i="${i}">設定</button>`;
+const each = (f, on) => bots().map((b, i) => (on === undefined || b.on === on ? f(b, i) : "")).join("");
+const count = (on) => bots().filter((b) => b.on === on).length;
+const wins = `<button class="win" aria-label="最小化">–</button><button class="win x" aria-label="關閉">×</button>`;
+const tb = (tools = "") => `<div class="tb"><b>久世 Discord Host</b><span class="g"></span>${tools}${wins}</div>`;
+const add = `<button class="btn pri">加入 bot</button>`, app = `<button class="btn">程式設定</button>`;
+const V = [
+  () => tb() + `<div class="m scr" data-k="l">${each((b, i) => `<section class="c"><div>${lamp(b.on)}${nm(b)}</div><div>${setB(b, i)}<span class="g"></span>${sw(b, i)}</div></section>`)}</div><div class="bar">${add}<span class="g"></span>${app}</div>`,
+  () => tb(`<button class="tool">程式設定</button>`) + `<div class="m"><section class="c"><div class="hd"><span class="g">我的 bot</span>${add}</div><div class="l scr" data-k="l">${each((b, i) => `<div class="r">${lamp(b.on)}${nm(b)}${setB(b, i)}${sw(b, i)}</div>`)}</div></section></div>`,
+  () => tb() + `<div class="m scr" data-k="l">${each((b, i) => `<section class="c">${lamp(b.on)}${nm(b)}<div>${setB(b, i)}${sw(b, i)}</div></section>`)}</div><div class="bar">${add}<span class="g"></span>${app}</div>`,
+  () => tb() + `<div class="m">${[true, false].map((on) => `<section class="k"><header>${lamp(on)}<span>${on ? "開著" : "沒開"}</span><span>${count(on)}</span></header><div class="l scr" data-k="${on}">${each((b, i) => `<div class="r">${nm(b)}${setB(b, i)}${sw(b, i)}</div>`, on) || `<p class="none">${on ? "目前沒有 bot 在執行" : "全部都開著"}</p>`}</div></section>`).join("")}</div><div class="bar">${add}<span class="g"></span>${app}</div>`,
+  () => tb() + `<div class="sum"><h1 class="g">${count(false) ? `${count(true)} 隻開著，${count(false)} 隻沒開` : `${count(true)} 隻全部開著`}</h1>${app}${add}</div><div class="l scr" data-k="l">${each((b, i) => `<div class="r">${lamp(b.on)}${nm(b)}${setB(b, i)}${sw(b, i)}</div>`)}</div>`,
+  () => `<div class="tb"><button class="tool">設定</button><b>久世 Discord Host</b>${wins}</div><div class="m scr" data-k="l">${each((b, i) => `<section class="c">${lamp(b.on)}${nm(b)}${setB(b, i)}${sw(b, i)}</section>`)}</div><div class="bar"><button class="btn">加入 bot</button></div>`];
+
+const inp = (v, n, x = "") => `<input class="in" value="${v}" aria-label="${n}" ${x}>`, tog = (n) => `<button class="sw on" data-a="flip" aria-label="${n}"></button>`;
+const cats = (b) => ({ "連線": [["Discord token", "在 Developer Portal 取得", inp("sample-value", "Discord token", 'type="password"') + `<button class="lk" data-a="eye">顯示</button>`, b.fix === "連線" ? "Discord 不接受這個 token" : ""]],
+  ...(b.full ? { "頻道": [["觸發頻道", "進入後就開一個新頻道", inp("1071376637800763412", "觸發頻道")], ["建立在哪個類別", "新頻道放在這個類別底下", inp("1071401654068461578", "建立在哪個類別")], ["紀錄頻道", "開關頻道時在這裡留言", inp("", "紀錄頻道", 'placeholder="貼上連結或 ID"'), "還沒填"]], "功能": [["預設人數上限", "0 代表不限人數", inp("0", "人數上限", 'style="width:80px;text-align:right"') + "人"], ["可以踢人", "控制面板上顯示踢人按鈕", tog("可以踢人")]] } : {}),
+  "程式": [["隨程式啟動", "開啟久世 Discord Host 時一起啟動", tog("隨程式啟動")], ["顯示名稱", "", inp(b.n, "顯示名稱")], ["執行檔", "", `<span class="dim">bot.exe</span><button class="btn">更換</button>`], ["重新啟動", "關掉再開一次", `<button class="btn" ${b.on ? "" : "disabled"}>重開</button>`]] });
+const setWin = () => { const b = bots()[S.sel] || bots()[0], C = cats(b), log = S.cat === "紀錄"; if (!log && !C[S.cat]) S.cat = "連線"; const ls = b.log.filter((l) => !S.err || l.k === "e");
+  return `<div class="tb">${lamp(b.on)}<b>${b.n}</b><span class="g"></span><button class="win x" aria-label="關閉" data-a="home">×</button></div><div class="setb"><div class="cats">${Object.entries(C).map(([n, r]) => { const m = r.filter((x) => x[3]).length; return `<button class="${n === S.cat ? "on" : ""}" data-a="cat" data-n="${n}"><span class="g">${n}</span>${m ? `<em class="n">${m}</em>` : ""}</button>`; }).join("")}<hr><button class="${log ? "on" : ""}" data-a="cat" data-n="紀錄">紀錄</button></div>
+  <div class="form ${log ? "" : "scr"}" ${log ? 'style="padding:14px"' : ""}><div ${log ? 'style="height:100%"' : ""}>${log ? `<div class="logs"><header><button class="btn ${S.err ? "on" : ""}" data-a="err">只看錯誤</button><button class="btn">開啟紀錄檔</button></header><div class="scr">${ls.map((l) => `<div class="ln ${l.k}"><span>${l.t}</span><span>${l.m}</span></div>`).join("") || `<p class="dim" style="padding:30px;text-align:center">${b.log.length ? "沒有錯誤" : "啟動後才有紀錄"}</p>`}</div></div>` : C[S.cat].map(([n, h, c, m]) => `<div class="f"><div><b>${n}</b>${h ? `<small>${h}</small>` : ""}</div><div class="c">${c}</div>${m ? `<div class="m">${m}</div>` : ""}</div>`).join("")}</div></div></div>
+  <div class="sv"><button class="btn red">移除這隻 bot</button><span class="g"></span><button class="btn">還原</button><button class="btn pri" data-a="home">儲存</button></div>`; };
+const isSet = () => S.scene === "set" || S.scene === "log";
+function draw() {
+  const at = {}; $$("[data-k]").forEach((e) => (at[e.dataset.k] = e.scrollTop));
+  const seg = (id, items, cur, key) => ($(id).innerHTML = items.map(([k, t]) => `<button class="${k === cur ? "on" : ""}" aria-pressed="${k === cur}" data-p="${key}" data-x="${k}">${t}</button>`).join(""));
+  seg("#pv", VERS.map((v, i) => [i, `${i + 1} ${v[0]}`]), S.v, "v"); seg("#ps", SCENES, isSet() ? (S.cat === "紀錄" ? "log" : "set") : S.scene, "scene"); seg("#pm", [["dk", "深色"], ["lt", "淺色"]], S.mode[S.v], "mode");
+  const v = VERS[S.v], m = S.mode[S.v]; $("#say").textContent = v[3];
+  $("#stage").innerHTML = `<div class="w ${v[1]} ${m} ${m === "lt" ? "light" : ""} ${isSet() ? "set" : `L${S.v + 1}`}">${isSet() ? setWin() : V[S.v]()}</div>`;
+  $$("[data-k]").forEach((e) => (e.scrollTop = at[e.dataset.k] || 0));
+}
+const go = (x) => { if (x === "log") S.cat = "紀錄"; else if (x === "set") { if (S.cat === "紀錄") S.cat = "頻道"; } else S.back = x; S.scene = x; };
+addEventListener("click", (e) => {
+  const p = e.target.closest("[data-p]");
+  if (p) { const { p: k, x } = p.dataset; if (k === "v") S.v = +x; else if (k === "mode") S.mode[S.v] = x; else go(x); return draw(); }
+  const a = e.target.closest("[data-a]"); if (!a) return; const i = +a.dataset.i;
+  switch (a.dataset.a) {
+    case "tog": { const b = bots()[i]; b.on = !b.on; if (b.on && !b.log.length) b.log = [L("14:02:00", "s", "已啟動")]; a.classList.toggle("on"); return setTimeout(draw, 190); }
+    case "set": S.sel = i; S.cat = bots()[i].fix || "連線"; S.scene = "set"; break;
+    case "home": S.scene = S.back; break; case "cat": S.cat = a.dataset.n; break; case "err": S.err = !S.err; break;
+    case "flip": return a.classList.toggle("on");
+    case "eye": { const n = a.previousElementSibling; n.type = n.type === "text" ? "password" : "text"; a.textContent = n.type === "text" ? "隱藏" : "顯示"; return; }
+  }
+  draw();
+});
+const h = new URLSearchParams(location.hash.slice(1)); if (h.has("v")) S.v = h.get("v") - 1; if (h.has("s")) go(h.get("s")); if (h.has("m")) S.mode[S.v] = h.get("m");
+draw();
+</script>
+</body>
+</html>
