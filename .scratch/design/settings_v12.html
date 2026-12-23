@@ -3,15 +3,15 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>bot 設定頁：五種卡片</title>
+<title>bot 設定頁：左右各五種</title>
 <style>
 * { box-sizing: border-box; }
 body { margin: 0; min-height: 100vh; background: #5d6877; font: 15px/1.5 "Microsoft JhengHei UI", "Microsoft JhengHei", sans-serif; font-variant-numeric: tabular-nums; -webkit-font-smoothing: antialiased; }
 button, input { font: inherit; color: inherit; } button { padding: 0; text-align: left; background: none; border: 0; cursor: pointer; } button:disabled { cursor: default; opacity: .45; }
 p { margin: 0; }
-.pick { position: sticky; top: 0; z-index: 9; display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; padding: 10px 16px; background: #14181d; color: #dfe4ea; }
+.top { position: sticky; top: 0; z-index: 9; padding: 6px 0; background: #14181d; } .pick span { width: 48px; align-self: center; font-size: 14px; color: #9aa5b1; } .pick { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; padding: 4px 16px; color: #dfe4ea; }
 .pick button { height: 36px; padding: 0 14px; border-radius: 8px; font-size: 14px; font-weight: 700; } .pick button:hover { background: #29313a; } .pick button.on { background: #e8edf3; color: #14181d; }
-.say { max-width: 730px; min-height: 66px; margin: 0 auto; padding: 18px 16px 0; color: #fff; font-size: 16px; }
+.say { max-width: 730px; height: 118px; white-space: pre-line; margin: 0 auto; padding: 18px 16px 0; color: #fff; font-size: 16px; }
 .stage { padding: 14px 16px 40px; display: flex; justify-content: safe center; overflow-x: auto; }
 
 /* the program's own tokens */
@@ -53,10 +53,17 @@ p { margin: 0; }
 /* E: shows the values; click one to edit it */
 .E .right { background: var(--card); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; } .E .list { flex: 1; display: flex; flex-direction: column; gap: 8px; padding: 14px 0 14px 16px; } .fold { flex: none; background: var(--item); border: 1px solid var(--line); border-radius: 10px; } .fold:hover { border-color: var(--line2); } .fold.on { background: var(--itemon); border-color: var(--ac); }
 .fold .h { width: 100%; height: 46px; display: flex; align-items: center; gap: 12px; padding: 0 14px; border-radius: 10px; } .fold .h b { flex: none; font-weight: 600; color: var(--strong); } .fold .h .v { flex: 1; min-width: 0; text-align: right; color: var(--dim); } .fold .h .v.bad { color: var(--bad); } .fold .b { padding: 0 14px 14px; } .fold .b small { display: block; margin-bottom: 8px; font-size: 13px; color: var(--dim); } .fold .b .ct { justify-content: flex-start; }
+
+/* left column */
+.side small { display: none; }
+.n2 .side { gap: 8px; padding: 14px; } .n2 .side button { height: 44px; padding: 0 12px; color: var(--strong); background: var(--item); border: 1px solid var(--line); } .n2 .side button:hover { background: var(--itemh); border-color: var(--line2); } .n2 .side button.on { color: var(--strong); background: var(--itemon); border-color: var(--ac); }
+.n3 .side { padding: 10px 0; } .n3 .side button { position: relative; padding: 0 16px 0 20px; border-radius: 0; } .n3 .side button.on { color: var(--strong); background: none; } .n3 .side button.on::before { content: ""; position: absolute; left: 8px; top: 10px; width: 3px; height: 18px; background: var(--ac); border-radius: 99px; }
+.n4 .side { gap: 6px; } .n4 .side button { height: 54px; line-height: 1.35; } .n4 .side small { display: block; font-size: 13px; font-weight: 400; color: var(--dim); } .n4 .side small.bad { color: var(--bad); } .n4 .side em { display: none; } .n4 .side .on .t { color: var(--ac); } .n4 .side .t { color: var(--strong); }
+.n5 .side { padding: 0; gap: 0; } .n5 .side button { height: 50px; padding: 0 14px 0 18px; border-radius: 0; border-bottom: 1px solid var(--line); }
 </style>
 </head>
 <body>
-<div class="pick" id="pick"></div>
+<div class="top"><div class="pick" id="nav"></div><div class="pick" id="pick"></div></div>
 <p class="say" id="say"></p>
 <div class="stage" id="stage"></div>
 <script>
@@ -67,7 +74,13 @@ const V = {
   C: ["標題加分隔線", "一張大卡片，上面寫分類名稱和還要填幾項，下面用細線分開。跟主畫面右邊的紀錄卡同一種長相。"],
   D: ["兩欄方格", "一格一個設定，名稱在上、輸入在下。設定很多時一次看得到最多項。"],
   E: ["點開才編輯", "平常只顯示「名稱：目前的值」，點一下那張才展開輸入框。最適合先看一眼現在設成什麼；開關不用點開，直接切。"] };
-const S = { v: "B", cat: "頻道", open: null, dirty: false, eye: false };
+const N = {
+  1: ["色塊", "現在程式裡的樣子：文字清單，選到的那項有淡淡的底色。"],
+  2: ["小卡片", "跟主畫面的 bot 清單一樣：一個分類一張小卡，選到的那張有外框。"],
+  3: ["直線", "沒有底色，選到的那項左邊有一條短直線，文字變亮。最安靜。"],
+  4: ["兩行說明", "名稱下面多一行：這類有幾項設定，或還有幾項要填。不用點進去就知道。"],
+  5: ["整條分隔", "每個分類佔滿整條，中間用細線分開，選到的整條變色。跟右邊「標題加分隔線」同一種長相。"] };
+const S = { n: "2", v: "B", cat: "頻道", open: null, dirty: false, eye: false };
 const f = (id, n, h, t, val, x = {}) => ({ id, n, h, t, val, ...x });
 const DATA = {
   "連線": [f("tok", "Discord token", "在 Developer Portal 取得", "secret", "sample-value")],
@@ -75,6 +88,7 @@ const DATA = {
   "功能": [f("lim", "預設人數上限", "0 代表不限人數", "num", "0", { u: "人" }), f("bit", "音質", "越高越清楚，也越吃頻寬", "num", "64", { u: "kbps" }), f("lang", "語言", "bot 回覆用的語言", "pick", "繁中", { o: ["繁中", "英文", "日文"] }), f("name", "房間名稱", "{名字} 會換成開房間的人", "text", "{名字}的房間"), f("kick", "可以踢人", "控制面板顯示踢人按鈕", "sw", true), f("ren", "可以改名", "控制面板顯示改名按鈕", "sw", false), f("lock", "可以上鎖", "控制面板顯示上鎖按鈕", "sw", true), f("hide", "可以隱藏", "控制面板顯示隱藏按鈕", "sw", false)],
   "程式": [f("show", "顯示名稱", "主畫面卡片上的名字", "text", "臨時語音"), f("exe", "執行檔", "bot 搬家後在這裡重選", "exe", "kz-discord.exe")] };
 const all = () => Object.values(DATA).flat(), bad = (x) => x.t !== "sw" && !x.val, need = (c) => DATA[c].filter(bad).length;
+const sum = (c) => need(c) ? `還有 ${need(c)} 項要填` : `${DATA[c].length} 項設定`;
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
 const ctl = (x) => ({
   sw: () => `<button class="sw ${x.val ? "on" : ""}" role="switch" aria-checked="${x.val}" aria-label="${x.n}" data-a="sw" data-i="${x.id}"></button>`,
@@ -89,10 +103,11 @@ const fold = (x) => x.t === "sw" ? `<div class="fold"><div class="h"><b>${x.n}</
   : `<div class="fold ${S.open === x.id ? "on" : ""}"><button class="h" data-a="fold" data-i="${x.id}" aria-expanded="${S.open === x.id}"><b>${x.n}</b><span class="v ell ${bad(x) ? "bad" : ""}" data-v="${x.id}">${val(x)}</span></button>${S.open === x.id ? `<div class="b"><small>${x.h}</small><div class="ct">${ctl(x)}</div></div>` : ""}</div>`;
 function draw() {
   const top = $(".list")?.scrollTop, rows = DATA[S.cat], n = need(S.cat);
-  $("#pick").innerHTML = Object.entries(V).map(([k, [t]], i) => `<button class="${k === S.v ? "on" : ""}" data-p="${k}">${i + 1}　${t}</button>`).join("");
-  $("#say").textContent = V[S.v][1];
-  $("#stage").innerHTML = `<div class="w ${S.v}"><div class="tb"><b>臨時語音</b><span class="g"></span><button class="x" aria-label="關閉">×</button></div>
-  <div class="mid"><nav class="card side">${Object.keys(DATA).map((c) => `<button class="${c === S.cat ? "on" : ""}" data-a="cat" data-c="${c}"><span class="g">${c}</span><em data-n="${c}" ${need(c) ? "" : "hidden"}>${need(c)}</em></button>`).join("")}</nav>
+  $("#nav").innerHTML = "<span>左邊</span>" + Object.entries(N).map(([k, [t]]) => `<button class="${k === S.n ? "on" : ""}" data-l="${k}">${k}　${t}</button>`).join("");
+  $("#pick").innerHTML = "<span>右邊</span>" + Object.entries(V).map(([k, [t]], i) => `<button class="${k === S.v ? "on" : ""}" data-p="${k}">${i + 1}　${t}</button>`).join("");
+  $("#say").textContent = `左：${N[S.n][1]}\n右：${V[S.v][1]}`;
+  $("#stage").innerHTML = `<div class="w ${S.v} n${S.n}"><div class="tb"><b>臨時語音</b><span class="g"></span><button class="x" aria-label="關閉">×</button></div>
+  <div class="mid"><nav class="card side">${Object.keys(DATA).map((c) => `<button class="${c === S.cat ? "on" : ""}" data-a="cat" data-c="${c}"><span class="g"><span class="t">${c}</span><small data-s="${c}" class="${need(c) ? "bad" : ""}">${sum(c)}</small></span><em data-n="${c}" ${need(c) ? "" : "hidden"}>${need(c)}</em></button>`).join("")}</nav>
   <div class="right">${S.v === "C" ? `<div class="hd"><b>${S.cat}</b><span class="g"></span><span id="hn">${n ? `還有 ${n} 項要填` : ""}</span></div>` : ""}<div class="list scr">${rows.map(S.v === "E" ? fold : row).join("")}${S.cat === "程式" ? `<div class="more"><button class="lk">新增變數</button><button class="lk">進階</button></div>` : ""}</div></div></div>
   <div class="sv"><button class="btn red">移除這隻 bot</button><span class="g"></span><button class="btn" id="undo" ${S.dirty ? "" : "disabled"} data-a="done">還原</button><button class="btn pri" id="save" ${S.dirty ? "" : "disabled"} data-a="done">儲存</button></div></div>`;
   $(".list").scrollTop = top || 0;
@@ -101,6 +116,7 @@ const find = (id) => all().find((x) => x.id === id);
 const firstBad = () => (S.open = DATA[S.cat].find(bad)?.id ?? null);
 let kept = JSON.stringify(DATA);
 addEventListener("click", (e) => {
+  const l = e.target.closest("[data-l]"); if (l) { S.n = l.dataset.l; return draw(); }
   const p = e.target.closest("[data-p]"); if (p) { S.v = p.dataset.p; firstBad(); return draw(); }
   const b = e.target.closest("[data-a]"); if (!b) return; const x = find(b.dataset.i);
   switch (b.dataset.a) {
@@ -117,9 +133,9 @@ addEventListener("input", (e) => {
   const x = find(e.target.dataset.i); if (!x) return; x.val = e.target.value; S.dirty = true; $("#save").disabled = $("#undo").disabled = false;
   const m = $(`[data-b="${x.id}"]`); if (m) m.hidden = !bad(x);
   const v = $(`[data-v="${x.id}"]`); if (v) { v.innerHTML = val(x); v.classList.toggle("bad", bad(x)); }
-  const c = $(`[data-n="${S.cat}"]`), n = need(S.cat); c.hidden = !n; c.textContent = n; if ($("#hn")) $("#hn").textContent = n ? `還有 ${n} 項要填` : "";
+  const c = $(`[data-n="${S.cat}"]`), n = need(S.cat); c.hidden = !n; c.textContent = n; const m2 = $(`[data-s="${S.cat}"]`); m2.textContent = sum(S.cat); m2.classList.toggle("bad", n > 0); if ($("#hn")) $("#hn").textContent = n ? `還有 ${n} 項要填` : "";
 });
-const q = new URLSearchParams(location.hash.slice(1)); if (V[q.get("v")]) S.v = q.get("v"); if (DATA[q.get("c")]) S.cat = q.get("c");
+const q = new URLSearchParams(location.hash.slice(1)); if (V[q.get("v")]) S.v = q.get("v"); if (N[q.get("n")]) S.n = q.get("n"); if (DATA[q.get("c")]) S.cat = q.get("c");
 firstBad(); draw();
 </script>
 </body>
