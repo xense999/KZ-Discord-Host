@@ -91,7 +91,7 @@ function stamp(ts: string): string {
   display: grid;
   place-items: center;
   background: var(--item);
-  border-radius: var(--radius);
+  border-radius: var(--radius-pill);
   box-shadow: var(--shadow-float);
 }
 .settings:hover:not(:disabled) {
