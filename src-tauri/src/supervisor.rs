@@ -202,10 +202,6 @@ impl Supervisor {
         Ok(tail)
     }
 
-    pub fn log_path(&self, id: &str) -> Result<PathBuf, String> {
-        Ok(self.shared_of(id)?.logger.lock().unwrap().path().to_path_buf())
-    }
-
     fn shared_of(&self, id: &str) -> Result<Arc<Shared>, String> {
         self.slots
             .lock()

@@ -8,7 +8,6 @@
 - `BotLogger::new(logs_dir, bot_id)`。
 - `append(Stream, line) -> LogLine` 記錄一行。
 - `tail() -> Vec<LogLine>` 回傳環形緩衝的內容。
-- `path()` 回傳紀錄檔的路徑。
 - 型別 `LogLine { ts, stream, line }`。
 - 型別 `Stream { Stdout, Stderr, System }`。
 - 常數 `RING_CAPACITY` 是 500 行。

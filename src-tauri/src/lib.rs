@@ -130,7 +130,6 @@ pub fn run() {
             commands::get_notify_failing,
             commands::set_notify_failing,
             commands::open_logs_dir,
-            commands::open_log_file,
             commands::open_settings,
             commands::open_bot_window,
             commands::config_path,

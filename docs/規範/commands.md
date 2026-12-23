@@ -10,7 +10,7 @@
 - bot 清單：`list_bots`、`list_status`、`upsert_bot`、`remove_bot`
 - bot 設定：`import_folder`、`draft_bot`、`change_exe`、`sync_bot`、`check_env`
 - bot 操作：`start_bot`、`stop_bot`、`restart_bot`
-- 紀錄：`get_log_tail`、`open_log_file`、`open_logs_dir`
+- 紀錄：`get_log_tail`、`open_logs_dir`
 - 管家：`startup_notice`、`get_host_autostart`、`set_host_autostart`、`get_notify_failing`、`set_notify_failing`、`config_path`
 - 視窗：`open_settings`、`open_bot_window`
 
@@ -35,7 +35,6 @@
 - `BotSpec::normalize()` 驗證欄位。`BotSpec::normalize()` 也補上 id。命令不自行驗證。
 - `sync_bot` 使用 exe 旁邊的 `bot.toml` 更新一個 bot。管家啟動時，也為每個 bot 執行相同的動作。
 - `open_bot_window` 的參數是 `BotTarget`。`docs/規範/tray.md` 說明 `BotTarget`。
-- 紀錄檔不存在時，`open_log_file` 回傳錯誤。
 
 ## 禁止
 

@@ -80,11 +80,18 @@ async function hide() {
   await win.hide();
   show(null);
 }
-// Removed in the main window meanwhile: saving would bring it back.
+// The main window can remove this bot or switch its autostart meanwhile; saving
+// must neither bring the bot back nor undo the switch.
 watch(
   () => store.bots,
   (bots) => {
-    if (draft.value && !fresh.value && !bots.some((b) => b.id === draft.value?.id)) void hide();
+    if (!draft.value || fresh.value) return;
+    const now = bots.find((b) => b.id === draft.value?.id);
+    if (!now) return void hide();
+    const [was, text] = JSON.parse(saved.value) as [BotSpec, string];
+    if (was.autostart === now.autostart) return;
+    draft.value.autostart = was.autostart = now.autostart;
+    saved.value = JSON.stringify([was, text]);
   },
 );
 function discard() {
@@ -196,7 +203,7 @@ const current = computed(() => {
   return (groups.value.find((g) => g.missing) ?? groups.value[0])?.name ?? PROGRAM;
 });
 const hunting = computed(() => many.value && (query.value.trim() !== "" || onlyMissing.value));
-const PROGRAM_WORDS = "隨程式啟動 顯示名稱 執行檔 啟動參數";
+const PROGRAM_WORDS = "自動啟動 顯示名稱 執行檔 啟動參數";
 
 function rowShown(i: number): boolean {
   if (!hunting.value) return true;
@@ -281,11 +288,11 @@ const exeName = computed(() => draft.value?.exe.split(/[\\/]/).pop() ?? "");
             <div v-if="hunting" class="card-head">{{ PROGRAM }}</div>
             <div class="row">
               <div>
-                <div class="row-name">隨程式啟動</div>
+                <div class="row-name">自動啟動</div>
                 <div class="row-hint">開啟久世 Discord Host 時一起啟動</div>
               </div>
               <div class="row-control">
-                <YesNo v-model="draft.autostart" label="隨程式啟動" />
+                <YesNo v-model="draft.autostart" label="自動啟動" />
               </div>
             </div>
             <div class="row">

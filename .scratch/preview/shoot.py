@@ -7,7 +7,7 @@ from PIL import Image
 EDGE = r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe"
 OUT = Path(__file__).parent / "shots"
 OUT.mkdir(exist_ok=True)
-SHOTS = {"main": "", "running": "click=.bot@0", "missing": "click=.bot@1", "failing": "click=.bot@2", "crowd": "n=24&click=.bot@3", "removing": "click=.bot@0,.edit .btn@1", "errors": "click=.bot@0,.tools .btn@0",
+SHOTS = {"main": "", "running": "click=.bot@0", "missing": "click=.bot@1", "failing": "click=.bot@2", "crowd": "n=24&click=.bot@3", "removing": "click=.bot@0,.edit .btn@1", "autostart": "click=.bot@0,.edit .yn button@1",
          "empty": "empty=1", "crowd-closed": "n=24", "duplicate": "pick=C:\\bots\\xense\\xense-bot.exe&click=.foot .btn@1", "no-toml": "bad=1&click=.foot .btn@0", "notice": "notice=expected value at line 1", "settings": "win=settings&open=x",
          "add": "win=bot&open=new", "bot": "win=bot&open=2", "leaving": "win=bot&open=1&click=.row-control .input@0,.wbtn.close", "remove": "win=bot&open=1&click=.btn.danger", "program": "win=bot&open=1&click=.categories button@1", "manual": "win=bot&open=4&click=.more .link@1,.more .link@0",
          "long": "win=bot&open=2&long=1", "toggles": "win=bot&open=2&long=1&click=.categories button@3", "missing-only": "win=bot&open=2&long=1&click=.tools .btn"}

@@ -11,7 +11,6 @@
   - `specs()`
   - `statuses()`
   - `log_tail(id)`
-  - `log_path(id)`
   - `start(id)`
   - `stop(id)`
   - `restart(id)`

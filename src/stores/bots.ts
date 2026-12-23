@@ -24,7 +24,6 @@ export const useBotsStore = defineStore("bots", () => {
   const selectedId = ref<string | null>(null);
   /** The first list has arrived. */
   const loaded = ref(false);
-  const onlyErrors = ref(false);
   const startupNotice = ref<string | null>(null);
   const error = ref<string | null>(null);
   /** A neutral message, shown in the same place as `error`. */
@@ -153,6 +152,7 @@ export const useBotsStore = defineStore("bots", () => {
     if (saved) await run(refresh);
     return saved;
   }
+  const setAutostart = (bot: BotSpec, autostart: boolean) => upsert({ ...bot, autostart });
   async function remove(id: string): Promise<boolean> {
     const done = await run(() => invoke("remove_bot", { id }).then(() => true));
     if (done) await run(refresh);
@@ -177,7 +177,6 @@ export const useBotsStore = defineStore("bots", () => {
   const checkEnv = (env: EnvVar[]) => invoke<(string | null)[]>("check_env", { env });
 
   const openLogsDir = () => run(() => invoke("open_logs_dir"));
-  const openLogFile = (id: string) => run(() => invoke("open_log_file", { id }));
   const openSettings = () => run(() => invoke("open_settings"));
   /** `draft` is for a bot that is not in the list yet. */
   const openBotWindow = (id: string, draft: BotSpec | null = null) => run(() => invoke("open_bot_window", { target: { id, draft } }));
@@ -196,9 +195,9 @@ export const useBotsStore = defineStore("bots", () => {
     });
 
   return {
-    bots, statuses, logs, selectedId, loaded, onlyErrors, startupNotice, error, notice,
-    init, initBotWindow, sync, pick, start, stop, restart, upsert, remove,
+    bots, statuses, logs, selectedId, loaded, startupNotice, error, notice,
+    init, initBotWindow, sync, pick, start, stop, restart, upsert, setAutostart, remove,
     importFolder, add, changeExe, checkEnv,
-    openLogsDir, openLogFile, openSettings, openBotWindow, loadPrefs, savePrefs,
+    openLogsDir, openSettings, openBotWindow, loadPrefs, savePrefs,
   };
 });

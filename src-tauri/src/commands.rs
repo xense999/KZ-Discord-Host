@@ -125,16 +125,6 @@ pub fn open_logs_dir(app: AppHandle) -> Result<(), String> {
     open_path(&app, &config::ensure_logs_dir().map_err(|e| e.to_string())?)
 }
 
-/// Log files are named by bot id, so the UI opens them for the user.
-#[tauri::command]
-pub fn open_log_file(app: AppHandle, state: State<'_, AppState>, id: String) -> Result<(), String> {
-    let path = state.supervisor.log_path(&id)?;
-    if !path.is_file() {
-        return Err("這隻 bot 還沒有紀錄檔".into());
-    }
-    open_path(&app, &path)
-}
-
 fn open_path(app: &AppHandle, path: &Path) -> Result<(), String> {
     use tauri_plugin_opener::OpenerExt;
     app.opener().open_path(path.to_string_lossy(), None::<&str>).map_err(|e| e.to_string())

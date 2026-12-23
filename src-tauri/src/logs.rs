@@ -60,10 +60,6 @@ impl BotLogger {
         }
     }
 
-    pub fn path(&self) -> &Path {
-        &self.path
-    }
-
     /// Record one line: push to the ring, append to the file (rotating first
     /// when the file is over the limit). File errors are swallowed so a full
     /// disk never takes the supervisor down.
@@ -151,7 +147,7 @@ mod tests {
         log.append(Stream::Stdout, "hello");
         log.append(Stream::Stderr, "oops");
         log.append(Stream::System, "started");
-        let text = fs::read_to_string(log.path()).unwrap();
+        let text = fs::read_to_string(dir.path().join("bot.log")).unwrap();
         let lines: Vec<&str> = text.lines().collect();
         assert_eq!(lines.len(), 3);
         assert!(lines[0].ends_with("[OUT] hello"), "{}", lines[0]);

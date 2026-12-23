@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
 import BotName from "./BotName.vue";
+import YesNo from "./YesNo.vue";
 import { useBotsStore } from "../stores/bots";
 import { isError, isLive, troubleOf } from "../status";
 import type { BotSpec } from "../types";
@@ -27,12 +28,7 @@ function remove() {
   window.setTimeout(() => (sure.value = false), 3000);
 }
 
-const lines = computed(() =>
-  all.value
-    .map((l) => ({ ...l, bad: isError(l) }))
-    .filter((l) => l.bad || !store.onlyErrors)
-    .reverse(),
-);
+const lines = computed(() => all.value.map((l) => ({ ...l, bad: isError(l) })).reverse());
 
 const dayOf = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 const today = computed(() => dayOf(new Date(props.now)));
@@ -50,14 +46,11 @@ function stamp(ts: string): string {
       <button class="btn" :disabled="!live" @click="store.restart(bot.id)">重開</button>
     </header>
     <div class="edit">
-      <span class="dim ell grow" :data-tip="bot.exe">{{ bot.exe }}</span>
+      <span class="name" data-tip="開啟久世 Discord Host 時一起啟動">自動啟動</span>
+      <YesNo label="自動啟動" :model-value="bot.autostart" @update:model-value="store.setAutostart(bot, $event)" />
+      <span class="grow"></span>
       <button class="btn primary" @click="store.openBotWindow(bot.id)">設定</button>
-      <button class="btn danger" data-tip="bot 的檔案不會刪" @click="remove">{{ sure ? "確定移除" : "移除" }}</button>
-    </div>
-    <div class="tools">
-      <b class="grow">紀錄</b>
-      <button class="btn" :class="{ on: store.onlyErrors }" :aria-pressed="store.onlyErrors" @click="store.onlyErrors = !store.onlyErrors">只看錯誤</button>
-      <button class="btn" @click="store.openLogFile(bot.id)">開啟紀錄檔</button>
+      <button class="btn danger" :class="{ sure }" data-tip="按兩次才會移除；bot 的檔案不會刪" @click="remove">{{ sure ? "確定" : "移除" }}</button>
     </div>
     <p v-if="help" class="help">{{ help }}</p>
     <div class="lines scroll lane">
@@ -65,7 +58,7 @@ function stamp(ts: string): string {
         <span class="time">{{ stamp(l.ts) }}</span>
         <span class="text">{{ l.line }}</span>
       </div>
-      <p v-if="!lines.length" class="empty">{{ all.length ? "沒有錯誤" : "啟動後才有紀錄" }}</p>
+      <p v-if="!lines.length" class="empty">啟動後才有紀錄</p>
     </div>
   </section>
 </template>
@@ -78,8 +71,7 @@ function stamp(ts: string): string {
   flex-direction: column;
 }
 .top,
-.edit,
-.tools {
+.edit {
   flex: none;
   display: flex;
   align-items: center;
@@ -99,39 +91,38 @@ function stamp(ts: string): string {
 .top :deep(.trouble) {
   font-size: 14px;
 }
-/* All buttons stand in two columns; wide enough for every wording, so none moves. */
+/* The size of v1.0.0; every wording has two characters, so none moves. */
 .btn {
-  width: 88px;
+  width: 64px;
   padding: 0;
+  font-size: 16px;
 }
 .edit {
   height: 56px;
-  font-size: 14px;
   border-bottom: 1px solid var(--line);
 }
-.edit .ell {
-  margin-right: 8px;
+.name {
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--text-strong);
 }
-.tools {
-  height: 54px;
-}
-.tools .btn {
-  height: 32px;
+.btn.sure {
+  background: var(--bad-bg);
 }
 .help {
   flex: none;
-  margin: 0 20px 10px 24px;
+  padding: 12px 20px 0 24px;
   font-size: 14px;
   color: var(--text-dim);
 }
 .lines {
   flex: 1;
-  padding-bottom: 8px;
+  padding: 10px 0;
   user-select: text;
   cursor: text;
 }
 .lines::-webkit-scrollbar-track {
-  margin-block: 0 8px;
+  margin-block: 8px;
 }
 .line {
   display: grid;

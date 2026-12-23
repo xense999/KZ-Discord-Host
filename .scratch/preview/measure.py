@@ -3,7 +3,7 @@ import html, json, re, subprocess, tempfile
 from concurrent.futures import ThreadPoolExecutor
 from urllib.parse import quote
 EDGE = r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe"
-MAIN = ".left,.bot,.bot .lamp,.foot .btn,.panel,.top .btn,.edit .btn,.tools .btn,.lines"
+MAIN = ".left,.bot,.bot .lamp,.foot .btn,.panel,.top .btn,.edit .btn,.edit .yn,.lines"
 WIN = ".categories button,.card,.row-control,.bar .btn"
 PAGES = {"4 bots": "measure=" + MAIN, "24 bots": "n=24&measure=" + MAIN, "open": "click=.bot@0&measure=" + MAIN, "24, open, stopped": "n=24&click=.bot@3&measure=" + MAIN,
          "removing": "click=.bot@0,.edit .btn@1&measure=" + MAIN,
