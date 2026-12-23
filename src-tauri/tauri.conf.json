@@ -27,7 +27,7 @@
         "label": "settings",
         "title": "程式設定",
         "width": 490,
-        "height": 410,
+        "height": 420,
         "center": true,
         "resizable": false,
         "decorations": false,

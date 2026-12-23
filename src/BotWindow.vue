@@ -272,40 +272,42 @@ const exeName = computed(() => draft.value?.exe.split(/[\\/]/).pop() ?? "");
           </div>
         </nav>
 
-        <div class="content scroll">
-          <div v-for="g in groups" v-show="groupShown(g)" :key="g.name" class="card">
-            <div v-if="hunting" class="card-head">{{ g.name }}</div>
-            <EnvRow v-for="i in g.rows" :key="i" :hidden="!rowShown(i)" :env="draft.env[i]" :problem="problems[i] ?? null" @remove="draft.env.splice(i, 1)" />
-          </div>
-          <p v-if="!draft.env.length" class="card none">這個 bot 沒有附設定清單。它需要的變數（例如 DISCORD_TOKEN）要自己新增。</p>
-
-          <div v-show="programShown" class="card">
-            <div v-if="hunting" class="card-head">{{ PROGRAM }}</div>
-            <div class="row">
-              <div class="row-name">顯示名稱</div>
-              <div class="row-control"><input v-model="draft.name" class="input" aria-label="顯示名稱" spellcheck="false" /></div>
+        <div class="card content">
+          <div class="rows scroll lane">
+            <div v-for="g in groups" v-show="groupShown(g)" :key="g.name" class="group">
+              <div v-if="hunting" class="card-head">{{ g.name }}</div>
+              <EnvRow v-for="i in g.rows" :key="i" :hidden="!rowShown(i)" :env="draft.env[i]" :problem="problems[i] ?? null" @remove="draft.env.splice(i, 1)" />
             </div>
-            <div class="row">
-              <div class="row-name">執行檔</div>
-              <div class="row-control">
-                <span class="dim ell" :data-tip="draft.exe">{{ exeName }}</span>
-                <button class="btn" @click="replaceExe">更換</button>
+            <p v-if="!draft.env.length" class="none">這個 bot 沒有附設定清單。它需要的變數（例如 DISCORD_TOKEN）要自己新增。</p>
+
+            <div v-show="programShown" class="group">
+              <div v-if="hunting" class="card-head">{{ PROGRAM }}</div>
+              <div class="row">
+                <div class="row-name">顯示名稱</div>
+                <div class="row-control"><input v-model="draft.name" class="input" aria-label="顯示名稱" spellcheck="false" /></div>
+              </div>
+              <div class="row">
+                <div class="row-name">執行檔</div>
+                <div class="row-control">
+                  <span class="dim ell" :data-tip="draft.exe">{{ exeName }}</span>
+                  <button class="btn" @click="replaceExe">更換</button>
+                </div>
+              </div>
+              <div v-if="argsShown || hunting" class="row">
+                <div>
+                  <div class="row-name">啟動參數</div>
+                  <div class="row-hint">跟著 exe 一起送出的指令；大多數 bot 不用填</div>
+                </div>
+                <div class="row-control"><input v-model="args" class="input" aria-label="啟動參數" spellcheck="false" /></div>
               </div>
             </div>
-            <div v-if="argsShown || hunting" class="row">
-              <div>
-                <div class="row-name">啟動參數</div>
-                <div class="row-hint">跟著 exe 一起送出的指令；大多數 bot 不用填</div>
-              </div>
-              <div class="row-control"><input v-model="args" class="input" aria-label="啟動參數" spellcheck="false" /></div>
-            </div>
-          </div>
 
-          <div v-if="!hunting && (current === OTHER || current === PROGRAM)" class="more">
-            <button class="link" data-tip="bot 沒有列出、但你想交給它的環境變數" @click="addVar">新增變數</button>
-            <button v-if="current === PROGRAM && !argsShown" class="link" data-tip="啟動參數，大多數 bot 不用填" @click="argsShown = true">進階</button>
+            <div v-if="!hunting && (current === OTHER || current === PROGRAM)" class="more">
+              <button class="link" data-tip="bot 沒有列出、但你想交給它的環境變數" @click="addVar">新增變數</button>
+              <button v-if="current === PROGRAM && !argsShown" class="link" data-tip="啟動參數，大多數 bot 不用填" @click="argsShown = true">進階</button>
+            </div>
+            <p v-if="nothing" class="empty">沒有符合的設定</p>
           </div>
-          <p v-if="nothing" class="empty">沒有符合的設定</p>
         </div>
       </div>
 
@@ -338,38 +340,41 @@ const exeName = computed(() => draft.value?.exe.split(/[\\/]/).pop() ?? "");
   flex: 1;
   min-height: 0;
   display: flex;
+  gap: 12px;
+  padding: 14px 16px;
 }
 .side {
   flex: none;
   width: 180px;
-  margin: 14px 0 14px 16px;
   display: flex;
 }
-/* The left padding is as wide as the scrollbar's lane. */
+/* Small cards, like the bots in the main window. */
 .categories {
   flex: 1;
-  padding: 10px 0 10px var(--scrollbar);
+  padding: 14px calc(14px - var(--scrollbar)) 14px 14px;
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 8px;
 }
 .categories button {
   flex: none;
-  height: 38px;
+  height: 44px;
   display: flex;
   align-items: center;
   gap: 8px;
   padding: 0 12px;
   font-weight: 600;
-  color: var(--text-dim);
+  color: var(--text-strong);
+  background: var(--item);
+  border: 1px solid var(--item-line);
   border-radius: var(--radius);
 }
 .categories button:hover {
-  background: var(--hover);
+  background: var(--item-hover);
 }
 .categories button.on {
-  color: var(--accent);
-  background: var(--tint);
+  background: var(--item-on);
+  border-color: var(--accent);
 }
 .badge {
   min-width: 22px;
@@ -387,21 +392,24 @@ const exeName = computed(() => draft.value?.exe.split(/[\\/]/).pop() ?? "");
   flex: 1;
   min-width: 0;
   display: flex;
-  flex-direction: column;
-  gap: 12px;
-  padding: 14px calc(16px - var(--scrollbar)) 14px 12px;
 }
-.content > * {
+.group {
   flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.group .card-head {
+  height: 34px;
+  padding: 0;
 }
 .none {
-  padding: 14px 16px;
   color: var(--text-dim);
 }
 .more {
   display: flex;
   gap: 18px;
-  margin-left: 17px;
+  margin-left: 2px;
 }
 /* Below the title bar, which keeps working. */
 .veil {

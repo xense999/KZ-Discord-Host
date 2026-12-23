@@ -7,7 +7,7 @@
 // Query: win, w, h, open=<bot id|new> (popup windows), empty, n=<bots>, long, pick=<exe>, bad, click=sel@i,...
 const q = new URLSearchParams(location.search);
 const size = (w, h) => { document.documentElement.style.setProperty("--pw", w + "px"); document.documentElement.style.setProperty("--ph", h + "px"); };
-const [W0, H0] = { bot: [730, 480], settings: [490, 410] }[q.get("win")] ?? [400, 580];
+const [W0, H0] = { bot: [730, 480], settings: [490, 420] }[q.get("win")] ?? [400, 580];
 size(q.get("w") || W0, q.get("h") || H0);
 const now = Date.now();
 const env = (name, value, x = {}) => ({ name, value, secret: x.type === "secret", type: "text", required: true, declared: true, is_new: false, ...x });

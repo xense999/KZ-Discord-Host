@@ -28,7 +28,7 @@ function placeholder(v: EnvVar): string {
 <template>
   <div class="row">
     <div v-if="env.declared">
-      <div class="row-name">{{ env.label || env.name }}<span v-if="env.is_new" class="new">新增</span></div>
+      <div class="row-name">{{ env.label || env.name }}<span v-if="env.is_new" class="new">新增</span><span v-if="problem" class="problem">{{ problem }}</span></div>
       <div v-if="env.description" class="row-hint">{{ env.description }}</div>
     </div>
     <div v-else class="own">
@@ -56,7 +56,7 @@ function placeholder(v: EnvVar): string {
         <span v-if="env.unit">{{ env.unit }}</span>
       </template>
     </div>
-    <div v-if="problem" class="row-problem">{{ problem }}</div>
+    <div v-if="problem && !env.declared" class="row-problem">{{ problem }}</div>
   </div>
 </template>
 
@@ -66,6 +66,11 @@ function placeholder(v: EnvVar): string {
   font-size: 12px;
   font-weight: 700;
   color: var(--accent);
+}
+.problem {
+  margin-left: 8px;
+  font-size: 13px;
+  color: var(--bad);
 }
 .own {
   display: flex;

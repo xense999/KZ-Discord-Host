@@ -81,13 +81,12 @@ watch(
   gap: 13px;
   padding: 0 14px 0 16px;
   background: var(--item);
-  border: 1px solid var(--line);
+  border: 1px solid var(--item-line);
   border-radius: var(--radius);
   transition: background 0.15s ease, border-color 0.15s ease;
 }
 .bot:hover {
   background: var(--item-hover);
-  border-color: var(--line-strong);
 }
 .bot.on {
   background: var(--item-on);

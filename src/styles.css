@@ -13,7 +13,8 @@
   --radius-lg: 14px;
   --radius-pill: 999px;
 
-  /* Dark only. One step per layer: title bar, page, card, card inside a card. */
+  /* Dark only. One step per layer: title bar, page, card, card inside a card.
+     Solid colours only: translucent light on dark looks like glass. */
   color-scheme: dark;
   --bar: #090e16;
   --page: #151c28;
@@ -23,12 +24,14 @@
   --item-on: #2b4453;
   --window-edge: rgb(170 195 235 / 0.28);
 
-  --line: rgb(170 195 235 / 0.12);
-  --line-strong: rgb(170 195 235 / 0.3);
-  --btn-line: rgb(212 216 224 / 0.36);
-  --field: rgb(160 190 230 / 0.07);
-  --switch-off: rgb(170 195 235 / 0.26);
-  --hover: rgb(160 190 230 / 0.07);
+  --card-line: #3a475b;
+  --item-line: #435168;
+  --line: #323d4f;
+  --line-strong: #4b586d;
+  --btn-line: #5d6879;
+  --field: #1b2330;
+  --switch-off: #4a566a;
+  --hover: #364358;
 
   --text: #eef2f9;
   --text-dim: #b3bccb;
@@ -37,8 +40,8 @@
 
   /* One accent, never as a filled button: outline, text and a light tint. Red is for trouble only. */
   --accent: #3dd6c3;
-  --tint: rgb(61 214 195 / 0.13);
-  --tint-press: rgb(61 214 195 / 0.22);
+  --tint: #28464f;
+  --tint-press: #2c5a60;
   --bad: #ff8078;
   --bad-bg: #3a2830;
   --bad-fill: #d8453b;
@@ -278,7 +281,7 @@ button:disabled {
 /* ── §4 Surfaces ─────────────────────────────────────────────────────────── */
 .card {
   background: var(--card);
-  border: 1px solid var(--line);
+  border: 1px solid var(--card-line);
   border-radius: var(--radius-lg);
   overflow: hidden;
 }
@@ -311,15 +314,26 @@ button:disabled {
 }
 
 /* One setting: name and hint on the left, control on the right. */
+/* A card full of settings; each setting is a small card. The scrollbar has its lane on the right. */
+.rows {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px 0 14px 16px;
+}
 .row {
   display: grid;
-  grid-template-columns: 1fr 240px;
+  flex: none;
+  grid-template-columns: 1fr 216px;
   align-items: center;
-  gap: 2px 16px;
-  padding: 10px 16px;
-}
-.row:not([hidden]) ~ .row {
-  border-top: 1px solid var(--line);
+  gap: 2px 14px;
+  min-height: 60px;
+  padding: 8px 14px;
+  background: var(--item);
+  border: 1px solid var(--item-line);
+  border-radius: var(--radius);
 }
 .row-name {
   font-weight: 600;

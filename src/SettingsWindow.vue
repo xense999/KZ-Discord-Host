@@ -67,8 +67,8 @@ onUnmounted(() => window.removeEventListener("keydown", onKey));
     <AppTooltip />
     <ToastPop />
     <AppTitlebar title="程式設定" child @close="close" />
-    <div class="content scroll">
-      <div class="card">
+    <div class="content">
+      <div class="card rows">
         <div v-for="s in SWITCHES" :key="s.key" class="row wide">
           <div>
             <div class="row-name">{{ s.name }}</div>
@@ -98,7 +98,10 @@ onUnmounted(() => window.removeEventListener("keydown", onKey));
 <style scoped>
 .content {
   flex: 1;
-  padding: 16px calc(16px - var(--scrollbar)) 16px 16px;
+  padding: 14px 16px;
+}
+.rows {
+  padding-right: 16px;
 }
 .wide {
   grid-template-columns: 1fr auto;
