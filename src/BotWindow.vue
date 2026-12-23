@@ -6,7 +6,6 @@ import AppTooltip from "./components/AppTooltip.vue";
 import EnvRow from "./components/EnvRow.vue";
 import SaveBar from "./components/SaveBar.vue";
 import ToastPop from "./components/ToastPop.vue";
-import ToggleButton from "./components/ToggleButton.vue";
 import { joinArgs, splitArgs } from "./args";
 import { pickExe } from "./pick";
 import { isLive } from "./status";
@@ -117,7 +116,7 @@ watch(
 watch([draft, args], () => dirty.value && (done.value = false), { deep: true });
 
 // ── Saving and removing ─────────────────────────────────────────────────────
-/** What the running process was started with; the name or autostart alone need no restart. */
+/** What the running process was started with; the name alone needs no restart. */
 const launchPart = (b: BotSpec, text: string) => JSON.stringify([b.exe, text, b.env.map((v) => [v.name, v.value])]);
 const willRestart = computed(() => {
   if (!draft.value || !live.value || missing.value) return false;
@@ -141,7 +140,9 @@ async function save() {
   try {
     const wasFresh = fresh.value;
     const [was, text] = JSON.parse(saved.value) as [BotSpec, string];
-    const spec = { ...draft.value, args: args.value === text ? was.args : splitArgs(args.value) };
+    // Autostart is switched in the main window, maybe while this one was open.
+    const autostart = (store.bots.find((b) => b.id === draft.value?.id) ?? draft.value).autostart;
+    const spec = { ...draft.value, autostart, args: args.value === text ? was.args : splitArgs(args.value) };
     const stored = await store.upsert(spec);
     if (!stored) return;
     show(stored);
@@ -195,7 +196,7 @@ const current = computed(() => {
   return (groups.value.find((g) => g.missing) ?? groups.value[0])?.name ?? PROGRAM;
 });
 const hunting = computed(() => many.value && (query.value.trim() !== "" || onlyMissing.value));
-const PROGRAM_WORDS = "自動啟動 顯示名稱 執行檔 啟動參數";
+const PROGRAM_WORDS = "顯示名稱 執行檔 啟動參數";
 
 function rowShown(i: number): boolean {
   if (!hunting.value) return true;
@@ -278,15 +279,6 @@ const exeName = computed(() => draft.value?.exe.split(/[\\/]/).pop() ?? "");
 
           <div v-show="programShown" class="card">
             <div v-if="hunting" class="card-head">{{ PROGRAM }}</div>
-            <div class="row">
-              <div>
-                <div class="row-name">自動啟動</div>
-                <div class="row-hint">開啟久世 Discord Host 時一起啟動</div>
-              </div>
-              <div class="row-control">
-                <ToggleButton v-model="draft.autostart" label="自動啟動" />
-              </div>
-            </div>
             <div class="row">
               <div class="row-name">顯示名稱</div>
               <div class="row-control"><input v-model="draft.name" class="input" aria-label="顯示名稱" spellcheck="false" /></div>

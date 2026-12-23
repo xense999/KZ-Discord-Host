@@ -121,6 +121,7 @@ export const useBotsStore = defineStore("bots", () => {
   /** Bot settings window: needs the states, not the logs. */
   async function initBotWindow() {
     await listenStates();
+    await listen("bots-changed", () => void refresh());
     await run(refresh);
   }
 
@@ -151,6 +152,7 @@ export const useBotsStore = defineStore("bots", () => {
     if (saved) await run(refresh);
     return saved;
   }
+  const setAutostart = (bot: BotSpec, autostart: boolean) => upsert({ ...bot, autostart });
   async function remove(id: string): Promise<boolean> {
     const done = await run(() => invoke("remove_bot", { id }).then(() => true));
     if (done) await run(refresh);
@@ -194,7 +196,7 @@ export const useBotsStore = defineStore("bots", () => {
 
   return {
     bots, statuses, logs, selectedId, loaded, startupNotice, error, notice,
-    init, initBotWindow, sync, pick, start, stop, restart, upsert, remove,
+    init, initBotWindow, sync, pick, start, stop, restart, upsert, setAutostart, remove,
     importFolder, add, changeExe, checkEnv,
     openLogsDir, openSettings, openBotWindow, loadPrefs, savePrefs,
   };

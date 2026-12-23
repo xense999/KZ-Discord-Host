@@ -43,9 +43,9 @@ const draft = () => bot("new", "新的語音 bot", "C:\\bots\\new\\new-bot.exe",
 const check = (v) => (!v.value ? (v.required ? "還沒填" : null) : null);
 const label = q.get("win") || "main", cbs = [], heard = {};
 window.__calls = [];
-const own = { "plugin:event|listen": (a) => { heard[a.event] = cbs[a.handler]; }, get_log_tail: (a) => tails[a.id] ?? [], check_env: (a) => a.env.map(check),
-  "plugin:window|set_size": (a) => { const s = JSON.parse(JSON.stringify(a.value)).Logical; size(s.width, s.height); }, "plugin:dialog|open": () => q.get("pick") || "C:\\bots\\new\\new-bot.exe", import_folder: (a) => { if (q.get("bad")) throw "這個資料夾沒有 bot.toml，請改按「新增」選 bot 的 exe"; return a.dir; }, draft_bot: draft, upsert_bot: (a) => a.spec };
-const fixed = { list_bots: bots, list_status: st, get_host_autostart: true, get_notify_failing: true, startup_notice: q.get("notice"), config_path: "C:\\Users\\me\\AppData\\Roaming\\KZ Discord Host\\config.json",
+const own = { list_bots: () => JSON.parse(JSON.stringify(bots)), "plugin:event|listen": (a) => { heard[a.event] = cbs[a.handler]; }, get_log_tail: (a) => tails[a.id] ?? [], check_env: (a) => a.env.map(check),
+  "plugin:window|set_size": (a) => { const s = JSON.parse(JSON.stringify(a.value)).Logical; size(s.width, s.height); }, "plugin:dialog|open": () => q.get("pick") || "C:\\bots\\new\\new-bot.exe", import_folder: (a) => { if (q.get("bad")) throw "這個資料夾沒有 bot.toml，請改按「新增」選 bot 的 exe"; return a.dir; }, draft_bot: draft, upsert_bot: (a) => { const i = bots.findIndex((b) => b.id === a.spec.id); if (i >= 0) bots[i] = a.spec; return a.spec; } };
+const fixed = { list_status: st, get_host_autostart: true, get_notify_failing: true, startup_notice: q.get("notice"), config_path: "C:\\Users\\me\\AppData\\Roaming\\KZ Discord Host\\config.json",
   "plugin:window|inner_size": { width: innerWidth, height: innerHeight }, "plugin:window|scale_factor": 1, "plugin:window|outer_position": { x: 0, y: 0 }, "plugin:window|inner_position": { x: 0, y: 0 }, "plugin:window|is_visible": false };
 window.__TAURI_INTERNALS__ = {
   metadata: { currentWindow: { label }, currentWebview: { label } },

@@ -2,6 +2,7 @@
 import { computed } from "vue";
 import BotName from "./BotName.vue";
 import GearIcon from "./GearIcon.vue";
+import ToggleButton from "./ToggleButton.vue";
 import { useBotsStore } from "../stores/bots";
 import { isError, isLive, troubleOf } from "../status";
 import type { BotSpec } from "../types";
@@ -37,6 +38,10 @@ function stamp(ts: string): string {
       <button v-else class="btn" @click="store.start(bot.id)">啟動</button>
       <button class="btn" :disabled="!live" @click="store.restart(bot.id)">重開</button>
     </header>
+    <div class="auto">
+      <span class="grow">開啟程式時自動啟動</span>
+      <ToggleButton label="開啟程式時自動啟動" :model-value="bot.autostart" @update:model-value="store.setAutostart(bot, $event)" />
+    </div>
     <p v-if="help" class="help">{{ help }}</p>
     <div class="lines scroll lane">
       <div v-for="l in lines" :key="l.seq" class="line" :class="{ bad: l.bad, host: l.stream === 'system' }">
@@ -63,6 +68,16 @@ function stamp(ts: string): string {
   gap: 8px;
   height: 68px;
   padding: 0 16px 0 20px;
+  border-bottom: 1px solid var(--line);
+}
+.auto {
+  flex: none;
+  height: 54px;
+  display: flex;
+  align-items: center;
+  padding: 0 16px 0 20px;
+  font-weight: 600;
+  color: var(--text-strong);
   border-bottom: 1px solid var(--line);
 }
 .top :deep(.lamp) {
