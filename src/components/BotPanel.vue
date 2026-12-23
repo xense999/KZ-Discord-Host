@@ -38,8 +38,8 @@ function stamp(ts: string): string {
       <button v-else class="btn" @click="store.start(bot.id)">啟動</button>
       <button class="btn" :disabled="!live" @click="store.restart(bot.id)">重開</button>
     </header>
-    <div class="auto">
-      <span class="grow">開啟程式時自動啟動</span>
+    <div class="row auto">
+      <span class="row-name">開啟程式時自動啟動</span>
       <ToggleSwitch label="開啟程式時自動啟動" :model-value="bot.autostart" @update:model-value="store.setAutostart(bot, $event)" />
     </div>
     <p v-if="help" class="help">{{ help }}</p>
@@ -67,18 +67,14 @@ function stamp(ts: string): string {
   align-items: center;
   gap: 8px;
   height: 68px;
-  padding: 0 16px 0 20px;
+  padding: 0 16px;
   border-bottom: 1px solid var(--line);
 }
+/* A setting looks the same here as in the settings windows. */
 .auto {
-  flex: none;
-  height: 54px;
-  display: flex;
-  align-items: center;
-  padding: 0 16px 0 20px;
-  font-weight: 600;
-  color: var(--text-strong);
-  border-bottom: 1px solid var(--line);
+  grid-template-columns: 1fr auto;
+  min-height: 54px;
+  margin: 14px 16px 6px;
 }
 .top :deep(.lamp) {
   margin-right: 10px;
@@ -114,7 +110,7 @@ function stamp(ts: string): string {
 }
 .help {
   flex: none;
-  padding: 10px 16px 0 20px;
+  padding: 10px 16px 0;
   font-size: 14px;
   color: var(--text-dim);
 }
@@ -131,7 +127,7 @@ function stamp(ts: string): string {
 .line {
   display: grid;
   grid-template-columns: 80px 1fr;
-  padding: 5px 4px 4px 20px;
+  padding: 5px 4px 4px 16px;
   font-size: 14px;
 }
 .line:hover {
