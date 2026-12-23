@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head><meta charset="UTF-8" /><title>preview</title>
+<style>html,body{background:#3a4250 !important} #app{width:var(--pw)!important;height:var(--ph)!important}</style>
+<script>
+// Fake Tauri backend: renders the real app with sample data. Query: win, w, h, click=sel@i,...
+const q = new URLSearchParams(location.search);
+document.documentElement.style.setProperty("--pw", (q.get("w") || 420) + "px");
+document.documentElement.style.setProperty("--ph", (q.get("h") || 640) + "px");
+const now = Date.now(), env = (name, value) => ({ name, value, secret: true });
+const bot = (id, name, exe, autostart, e) => ({ id, name, exe, args: [], env: e, autostart });
+const bots = q.get("empty") ? [] : [
+  bot("1", "Xense Bot", "C:\\bots\\xense\\xense-bot.exe", true, [env("DISCORD_TOKEN", "sample-value"), env("GUILD_ID", "1234567890")]),
+  bot("2", "KZ Temp Voice", "C:\\bots\\kz-temp-voice\\kz-temp-voice.exe", true, [env("DISCORD_TOKEN", "")]),
+  bot("3", "測試用 bot", "C:\\bots\\test\\bot.exe", false, []),
+];
+const st = [
+  { id: "1", restarts: 2, state: { kind: "running", pid: 4312, since_ms: now - 93780000 } },
+  { id: "2", restarts: 1, state: { kind: "backoff", until_ms: now + 24000, attempt: 3 } },
+  { id: "3", restarts: 0, state: { kind: "stopped" } },
+];
+const L = (s, stream, line) => ({ ts: "2026-12-23T14:02:" + s + ".000", stream, line });
+const tail = [L("01", "system", "已啟動（pid 4312）"), L("02", "stdout", "Bot Ready: Xense#4821"), L("02", "stdout", "已註冊 4 個指令"),
+  L("18", "stdout", "/filter 由 小夜 使用"), L("33", "stderr", "warning: gateway heartbeat was late by 1200 ms"), L("41", "stdout", "/quick_report 送出成功")];
+let cb = 0;
+window.__TAURI_INTERNALS__ = {
+  metadata: { currentWindow: { label: q.get("win") || "main" }, currentWebview: { label: q.get("win") || "main" } },
+  transformCallback: () => ++cb,
+  invoke: async (cmd) => ({ list_bots: bots, list_status: st, get_log_tail: tail, get_host_autostart: true, startup_notice: q.get("notice"),
+    config_path: "C:\\Users\\me\\AppData\\Roaming\\KZ Discord Host\\config.json",
+    "plugin:window|inner_size": { width: innerWidth, height: innerHeight }, "plugin:window|scale_factor": 1 })[cmd] ?? null,
+};
+window.__TAURI_EVENT_PLUGIN_INTERNALS__ = { unregisterListener: () => {} };
+addEventListener("load", () => (q.get("click") || "").split(",").filter(Boolean).forEach((c, n) =>
+  setTimeout(() => { const [s, i] = c.split("@"); document.querySelectorAll(s)[+(i || 0)]?.click(); }, 400 + n * 300)));
+</script></head>
+<body><div id="app"></div><script type="module" src="/src/main.ts"></script></body>
+</html>

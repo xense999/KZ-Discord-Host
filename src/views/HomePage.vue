@@ -40,15 +40,15 @@ async function importFolder() {
 <template>
   <div class="home">
     <section class="card list">
-      <div class="card-head">
+      <div class="card-head bar">
         <span>BOT</span>
         <span class="count">{{ store.bots.length }}</span>
       </div>
-      <div class="sidelist">
+      <div class="sidelist well">
         <div
           v-for="bot in store.bots"
           :key="bot.id"
-          class="sideitem"
+          class="sideitem raised"
           :class="{ on: bot.id === activeId }"
           @click="pick(bot.id)"
         >

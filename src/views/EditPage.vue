@@ -46,19 +46,20 @@ async function save() {
 
 <template>
   <section class="card page">
-    <div class="bar">
+    <div class="card-head">
       <button class="back" data-tip="不儲存，回到清單" aria-label="返回" @click="store.home()">
         <svg viewBox="0 0 12 12" width="14" height="14" aria-hidden="true">
           <path d="M7.5 2.5 4 6l3.5 3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
         </svg>
       </button>
-      <span class="bar-title">{{ page.title }}</span>
+      <span class="bar title">{{ page.title }}</span>
     </div>
 
-    <div class="set-scroll">
+    <div class="set-scroll well">
       <p v-if="missingSecrets.length" class="warn">還要填：{{ missingSecrets.join("、") }}</p>
 
-      <div class="set-card">
+      <div class="grp">基本</div>
+      <div class="set-card raised">
         <div class="set-row">
           <span class="set-title fixed">名稱</span>
           <input v-model="form.name" type="text" class="path-input" placeholder="顯示在清單上的名字" spellcheck="false" />
@@ -74,7 +75,8 @@ async function save() {
             <span class="pill-knob"></span>
           </button>
         </div>
-        <div class="set-sep"></div>
+      </div>
+      <div class="set-card raised">
         <div class="set-row">
           <span class="set-title fixed">執行檔</span>
           <input v-model="form.exe" type="text" class="path-input" placeholder="C:\bots\my-bot\bot.exe" spellcheck="false" />
@@ -82,32 +84,30 @@ async function save() {
         </div>
       </div>
 
-      <div class="set-card">
-        <div class="set-row">
-          <span class="set-title" data-tip="token 之類的設定放這裡；值平常以圓點遮住，按「顯示」才看得到">環境變數</span>
-          <button class="icon-btn" data-tip="新增一列" aria-label="新增一列" @click="addEnv">
-            <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true">
-              <path d="M6 2v8M2 6h8" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
-            </svg>
-          </button>
-        </div>
-        <template v-for="(e, i) in form.env" :key="i">
-          <div class="set-sep"></div>
-          <div class="path-row env">
-            <input v-model="e.name" type="text" class="path-input env-name" placeholder="名稱" spellcheck="false" />
-            <input
-              v-model="e.value"
-              :type="revealed[i] ? 'text' : 'password'"
-              class="path-input"
-              :placeholder="e.description || '值'"
-              autocomplete="off"
-              spellcheck="false"
-            />
-            <button class="btn-browse" @click="revealed[i] = !revealed[i]">{{ revealed[i] ? "隱藏" : "顯示" }}</button>
-            <button class="btn-browse danger" data-tip="刪除這一列" @click="removeEnv(i)">刪除</button>
-          </div>
-        </template>
+      <div class="grp">
+        <span data-tip="token 之類的設定放這裡；值平常以圓點遮住，按「顯示」才看得到">環境變數</span>
+        <span class="spacer"></span>
+        <button class="icon-btn" data-tip="新增一列" aria-label="新增一列" @click="addEnv">
+          <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true">
+            <path d="M6 2v8M2 6h8" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
+          </svg>
+        </button>
       </div>
+      <template v-for="(e, i) in form.env" :key="i">
+        <div class="set-card raised path-row env">
+          <input v-model="e.name" type="text" class="path-input env-name" placeholder="名稱" spellcheck="false" />
+          <input
+            v-model="e.value"
+            :type="revealed[i] ? 'text' : 'password'"
+            class="path-input"
+            :placeholder="e.description || '值'"
+            autocomplete="off"
+            spellcheck="false"
+          />
+          <button class="btn-browse" @click="revealed[i] = !revealed[i]">{{ revealed[i] ? "隱藏" : "顯示" }}</button>
+          <button class="btn-browse danger" data-tip="刪除這一列" @click="removeEnv(i)">刪除</button>
+        </div>
+      </template>
     </div>
 
     <div class="foot">
@@ -124,16 +124,6 @@ async function save() {
   display: flex;
   flex-direction: column;
 }
-/* Same height as the list card's heading on the left (.card-head, 48px). */
-.bar {
-  height: 48px;
-  flex: none;
-  display: flex;
-  align-items: center;
-  gap: var(--sp-3);
-  padding: 0 var(--sp-4);
-  border-bottom: 0.5px solid var(--border);
-}
 /* Fixed bottom bar, same as the list card's 匯入／新增 footer so both cards end on one line. */
 .foot {
   flex: none;
@@ -144,10 +134,6 @@ async function save() {
 }
 .foot button {
   flex: 1;
-}
-/* The inner cards sit one step darker so they still read as cards inside the outer one. */
-.page .set-card {
-  background: var(--bg-2);
 }
 /* Icon-only buttons (back arrow, add row); same look as the title bar's gear, no border. */
 .back,
@@ -173,28 +159,10 @@ async function save() {
   color: var(--text);
   background: var(--hover);
 }
-/* line-height 1: with the inherited 1.5 the line box is taller than the glyphs
-   and JhengHei sits off-centre in it, so the text looks lower than the arrow. */
-.bar-title {
-  font-size: 15px;
-  font-weight: 600;
-  line-height: 1;
-  color: var(--text-strong);
-}
-/* Breathing room between the bar and the first card. */
-/* Tighter than the settings window: this form sits inside a card already. */
-/* Side inset a little under the 12px gap between the two big cards: the outer
-   border and the rows' own padding already add to it visually. */
-.page .set-scroll {
-  padding: 12px 8px;
-  gap: 10px;
-}
-.page .set-row {
-  min-height: 46px;
-  padding: 6px 12px;
-}
-.page .path-row {
-  padding: 6px 12px;
+.title {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
 }
 .warn {
   font-size: 14px;
@@ -202,7 +170,7 @@ async function save() {
   color: var(--warn);
 }
 .env-name {
-  flex: 0 0 120px;
+  flex: 0 0 150px;
 }
 .btn-browse.danger:hover:not(:disabled) {
   color: var(--danger);

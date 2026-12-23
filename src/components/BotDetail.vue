@@ -56,43 +56,42 @@ function timeOnly(ts: string): string {
 
 <template>
   <section class="card detail">
-    <div class="head">
+    <div class="card-head">
+      <span class="bar name"><span class="name-text">{{ bot.name }}</span></span>
       <span class="dot" :class="`dot-${state.kind}`"></span>
-      <div class="title">
-        <span class="name">{{ bot.name }}</span>
-        <span class="state" :data-tip="pidTip || undefined">
-          {{ stateText(state, now) }}<template v-if="status && status.restarts > 0"> · 已自動重開 {{ status.restarts }} 次</template>
-        </span>
-      </div>
+      <span class="state" :data-tip="pidTip || undefined">
+        {{ stateText(state, now) }}<template v-if="status && status.restarts > 0"> · 已自動重開 {{ status.restarts }} 次</template>
+      </span>
       <div class="spacer"></div>
-      <button v-if="stopped" class="primary" @click="store.start(bot.id)">啟動</button>
+      <button v-if="stopped" class="primary sm" @click="store.start(bot.id)">啟動</button>
       <template v-else>
-        <button :disabled="busy" @click="store.stop(bot.id)">停止</button>
-        <button :disabled="busy" @click="store.restart(bot.id)">重開</button>
+        <button class="sm" :disabled="busy" @click="store.stop(bot.id)">停止</button>
+        <button class="sm" :disabled="busy" @click="store.restart(bot.id)">重開</button>
       </template>
     </div>
 
-    <div class="row">
-      <span class="row-title">
-        開啟程式時自動啟動
-        <span class="row-sub mono" :data-tip="bot.exe">{{ bot.exe }}</span>
-      </span>
-      <div class="ops">
+    <div class="well body">
+      <div class="raised auto">
+        <span class="auto-text">
+          <span class="auto-title">開啟程式時自動啟動</span>
+          <span class="exe mono" :data-tip="bot.exe">{{ bot.exe }}</span>
+        </span>
         <button class="switch" role="switch" :class="{ on: bot.autostart }" :aria-checked="bot.autostart" @click="store.setAutostart(bot, !bot.autostart)"></button>
         <span class="sep"></span>
         <button class="plain sm" @click="edit">編輯</button>
         <button class="plain sm danger" :class="{ armed }" @click="remove">{{ armed ? "再按一次移除" : "移除" }}</button>
       </div>
-    </div>
 
-    <div ref="logEl" class="log mono" @scroll="onScroll">
-      <p v-if="lines.length === 0" class="log-empty">還沒有輸出。</p>
-      <div v-for="(l, i) in lines" :key="i" class="line" :class="`s-${l.stream}`">
-        <span class="ts">{{ timeOnly(l.ts) }}</span>
-        <span class="txt">{{ l.line }}</span>
+      <div class="grp">輸出</div>
+      <div ref="logEl" class="log mono" @scroll="onScroll">
+        <p v-if="lines.length === 0" class="log-empty">還沒有輸出。</p>
+        <div v-for="(l, i) in lines" :key="i" class="line" :class="`s-${l.stream}`">
+          <span class="ts">{{ timeOnly(l.ts) }}</span>
+          <span class="txt">{{ l.line }}</span>
+        </div>
       </div>
+      <button v-if="!follow" class="plain sm jump" @click="(follow = true), toBottom()">跳到最新</button>
     </div>
-    <button v-if="!follow" class="plain sm jump" @click="(follow = true), toBottom()">跳到最新</button>
   </section>
 </template>
 
@@ -104,51 +103,59 @@ function timeOnly(ts: string): string {
   display: flex;
   flex-direction: column;
 }
-.head {
-  flex: none;
-  display: flex;
-  align-items: center;
-  gap: var(--sp-3);
-  padding: var(--sp-3) var(--sp-4);
-  border-bottom: 0.5px solid var(--border);
-}
-.head .dot {
-  width: 11px;
-  height: 11px;
-}
-.title {
+.name {
   min-width: 0;
   display: flex;
-  flex-direction: column;
+  align-items: center;
+  gap: var(--sp-2);
 }
-.name {
-  font-size: 18px;
-  font-weight: 700;
-  color: var(--text-strong);
+.name-text {
+  padding-block: 4px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 .state {
+  flex: none;
   font-size: 14px;
+  font-weight: 500;
   color: var(--text-dim);
 }
+.card-head .dot {
+  margin-left: var(--sp-2);
+}
 
-.row {
-  flex: none;
-  border-bottom: 0.5px solid var(--border);
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 10px;
 }
-.row-sub {
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.ops {
-  flex: none;
+.auto {
   display: flex;
   align-items: center;
   gap: var(--sp-2);
+  padding: 7px 10px 7px 14px;
+}
+.auto-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.auto-title {
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 22px;
+  color: var(--text-strong);
+}
+.exe {
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--text-faint);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .sep {
   width: 1px;
@@ -164,7 +171,9 @@ function timeOnly(ts: string): string {
   padding: var(--sp-3) var(--sp-4);
   font-size: 13px;
   line-height: 1.6;
-  background: var(--bg-2);
+  background: var(--s-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-row);
   user-select: text;
   cursor: text;
 }
@@ -193,8 +202,8 @@ function timeOnly(ts: string): string {
 }
 .jump {
   position: absolute;
-  right: var(--sp-4);
-  bottom: var(--sp-3);
+  right: 24px;
+  bottom: 20px;
   background: var(--float);
   border: 1px solid var(--control-border);
 }
