@@ -11,7 +11,7 @@ button, input { font: inherit; color: inherit; } button { padding: 0; text-align
 p { margin: 0; }
 .top { position: sticky; top: 0; z-index: 9; padding: 6px 0; background: #14181d; } .pick span { width: 48px; align-self: center; font-size: 14px; color: #9aa5b1; } .pick { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; padding: 4px 16px; color: #dfe4ea; }
 .pick button { height: 36px; padding: 0 14px; border-radius: 8px; font-size: 14px; font-weight: 700; } .pick button:hover { background: #29313a; } .pick button.on { background: #e8edf3; color: #14181d; }
-.say { max-width: 730px; height: 118px; white-space: pre-line; margin: 0 auto; padding: 18px 16px 0; color: #fff; font-size: 16px; }
+.say { max-width: 730px; height: 142px; white-space: pre-line; margin: 0 auto; padding: 18px 16px 0; color: #fff; font-size: 16px; }
 .stage { padding: 14px 16px 40px; display: flex; justify-content: safe center; overflow-x: auto; }
 
 /* the program's own tokens */
@@ -60,10 +60,15 @@ p { margin: 0; }
 .n3 .side { padding: 10px 0; } .n3 .side button { position: relative; padding: 0 16px 0 20px; border-radius: 0; } .n3 .side button.on { color: var(--strong); background: none; } .n3 .side button.on::before { content: ""; position: absolute; left: 8px; top: 10px; width: 3px; height: 18px; background: var(--ac); border-radius: 99px; }
 .n4 .side { gap: 6px; } .n4 .side button { height: 54px; line-height: 1.35; } .n4 .side small { display: block; font-size: 13px; font-weight: 400; color: var(--dim); } .n4 .side small.bad { color: var(--bad); } .n4 .side em { display: none; } .n4 .side .on .t { color: var(--ac); } .n4 .side .t { color: var(--strong); }
 .n5 .side { padding: 0; gap: 0; } .n5 .side button { height: 50px; padding: 0 14px 0 18px; border-radius: 0; border-bottom: 1px solid var(--line); }
+
+/* card material: solid colours instead of translucent light */
+.m1, .m2 { --line: #323d4f; --line2: #4b586d; --btnline: #5d6879; --field: #1b2330; --hov: #364358; --tint: #28464f; --off: #4a566a; }
+.w.m1 .card, .w.m1 .right { border-color: transparent; } .w.m1 .row, .w.m1 .fold:not(.on) { border-color: transparent; } .w.m1.C .row { border-top-color: var(--line); } .w.m1.B .row:hover { background: var(--item); }
+.w.m2 .card, .w.m2 .right { border-color: #3a475b; } .w.m2.A .right, .w.m2.D .right { border-color: transparent; } .w.m2 .row, .w.m2 .fold:not(.on) { border-color: #435168; } .w.m2.C .row { border-color: var(--line); }
 </style>
 </head>
 <body>
-<div class="top"><div class="pick" id="nav"></div><div class="pick" id="pick"></div></div>
+<div class="top"><div class="pick" id="nav"></div><div class="pick" id="pick"></div><div class="pick" id="mat"></div></div>
 <p class="say" id="say"></p>
 <div class="stage" id="stage"></div>
 <script>
@@ -80,7 +85,11 @@ const N = {
   3: ["直線", "沒有底色，選到的那項左邊有一條短直線，文字變亮。最安靜。"],
   4: ["兩行說明", "名稱下面多一行：這類有幾項設定，或還有幾項要填。不用點進去就知道。"],
   5: ["整條分隔", "每個分類佔滿整條，中間用細線分開，選到的整條變色。跟右邊「標題加分隔線」同一種長相。"] };
-const S = { n: "2", v: "B", cat: "頻道", open: null, dirty: false, eye: false };
+const M = {
+  1: ["實色無框", "卡片沒有邊框，全部是實色，只靠深淺分層。輸入框是往下凹的深色。最平、最乾淨。"],
+  2: ["實色細框", "一樣是實色，但每張卡片留一條實線邊框，邊界比較清楚。"],
+  3: ["原本", "現在程式裡的樣子：半透明的亮邊框和輸入框，玻璃感就是從這裡來的。"] };
+const S = { m: "1", n: "3", v: "B", cat: "頻道", open: null, dirty: false, eye: false };
 const f = (id, n, h, t, val, x = {}) => ({ id, n, h, t, val, ...x });
 const DATA = {
   "連線": [f("tok", "Discord token", "在 Developer Portal 取得", "secret", "sample-value")],
@@ -105,8 +114,9 @@ function draw() {
   const top = $(".list")?.scrollTop, rows = DATA[S.cat], n = need(S.cat);
   $("#nav").innerHTML = "<span>左邊</span>" + Object.entries(N).map(([k, [t]]) => `<button class="${k === S.n ? "on" : ""}" data-l="${k}">${k}　${t}</button>`).join("");
   $("#pick").innerHTML = "<span>右邊</span>" + Object.entries(V).map(([k, [t]], i) => `<button class="${k === S.v ? "on" : ""}" data-p="${k}">${i + 1}　${t}</button>`).join("");
-  $("#say").textContent = `左：${N[S.n][1]}\n右：${V[S.v][1]}`;
-  $("#stage").innerHTML = `<div class="w ${S.v} n${S.n}"><div class="tb"><b>臨時語音</b><span class="g"></span><button class="x" aria-label="關閉">×</button></div>
+  $("#mat").innerHTML = "<span>卡片</span>" + Object.entries(M).map(([k, [t]]) => `<button class="${k === S.m ? "on" : ""}" data-m="${k}">${k}　${t}</button>`).join("");
+  $("#say").textContent = `左：${N[S.n][1]}\n右：${V[S.v][1]}\n卡片：${M[S.m][1]}`;
+  $("#stage").innerHTML = `<div class="w ${S.v} n${S.n} m${S.m}"><div class="tb"><b>臨時語音</b><span class="g"></span><button class="x" aria-label="關閉">×</button></div>
   <div class="mid"><nav class="card side">${Object.keys(DATA).map((c) => `<button class="${c === S.cat ? "on" : ""}" data-a="cat" data-c="${c}"><span class="g"><span class="t">${c}</span><small data-s="${c}" class="${need(c) ? "bad" : ""}">${sum(c)}</small></span><em data-n="${c}" ${need(c) ? "" : "hidden"}>${need(c)}</em></button>`).join("")}</nav>
   <div class="right">${S.v === "C" ? `<div class="hd"><b>${S.cat}</b><span class="g"></span><span id="hn">${n ? `還有 ${n} 項要填` : ""}</span></div>` : ""}<div class="list scr">${rows.map(S.v === "E" ? fold : row).join("")}${S.cat === "程式" ? `<div class="more"><button class="lk">新增變數</button><button class="lk">進階</button></div>` : ""}</div></div></div>
   <div class="sv"><button class="btn red">移除這隻 bot</button><span class="g"></span><button class="btn" id="undo" ${S.dirty ? "" : "disabled"} data-a="done">還原</button><button class="btn pri" id="save" ${S.dirty ? "" : "disabled"} data-a="done">儲存</button></div></div>`;
@@ -117,6 +127,7 @@ const firstBad = () => (S.open = DATA[S.cat].find(bad)?.id ?? null);
 let kept = JSON.stringify(DATA);
 addEventListener("click", (e) => {
   const l = e.target.closest("[data-l]"); if (l) { S.n = l.dataset.l; return draw(); }
+  const m = e.target.closest("[data-m]"); if (m) { S.m = m.dataset.m; return draw(); }
   const p = e.target.closest("[data-p]"); if (p) { S.v = p.dataset.p; firstBad(); return draw(); }
   const b = e.target.closest("[data-a]"); if (!b) return; const x = find(b.dataset.i);
   switch (b.dataset.a) {
@@ -135,7 +146,7 @@ addEventListener("input", (e) => {
   const v = $(`[data-v="${x.id}"]`); if (v) { v.innerHTML = val(x); v.classList.toggle("bad", bad(x)); }
   const c = $(`[data-n="${S.cat}"]`), n = need(S.cat); c.hidden = !n; c.textContent = n; const m2 = $(`[data-s="${S.cat}"]`); m2.textContent = sum(S.cat); m2.classList.toggle("bad", n > 0); if ($("#hn")) $("#hn").textContent = n ? `還有 ${n} 項要填` : "";
 });
-const q = new URLSearchParams(location.hash.slice(1)); if (V[q.get("v")]) S.v = q.get("v"); if (N[q.get("n")]) S.n = q.get("n"); if (DATA[q.get("c")]) S.cat = q.get("c");
+const q = new URLSearchParams(location.hash.slice(1)); if (V[q.get("v")]) S.v = q.get("v"); if (M[q.get("m")]) S.m = q.get("m"); if (N[q.get("n")]) S.n = q.get("n"); if (DATA[q.get("c")]) S.cat = q.get("c");
 firstBad(); draw();
 </script>
 </body>
