@@ -40,7 +40,7 @@ h1, h2, p { margin: 0; font-size: inherit; } b { font-weight: 700; }
 .sv { flex: none; display: flex; align-items: center; gap: 8px; height: 62px; padding: 0 14px; background: var(--card); border-top: 1px solid var(--line); } .sv .pri { min-width: 104px; }
 
 .w { --rs: 8px; --rc: 14px; --px: 16px; --sh: none; --cardline: var(--line); --badbg: rgb(255 69 58/.15); --bad: #ff8078; --swoff: rgb(170 195 235/.24); --btnline: rgb(212 216 224/.36); --hov: rgb(160 190 230/.07); --pick: rgb(160 190 230/.14); --line: rgb(170 195 235/.12); --line2: rgb(170 195 235/.3); --field: rgb(160 190 230/.07); --edge: rgb(170 195 235/.28); --ink: #eef2f9; --barink: #f6f8fc; --dim: #b3bccb; }
-.teal { --bar: #090e16; --page: #151c28; --card: #222b3a; --btn: #222b3a; --btnhov: #2c374a; --ac: #3dd6c3; --ac2: #55e0cf; --onac: #0b121f; }
+.host { --bar: #090e16; --page: #151c28; --card: #222b3a; --btn: #222b3a; --btnhov: #2c374a; --ac: #86b8ff; --ac2: #a3c9ff; --onac: #0b121f; }
 .w { --go: #35c46a; --stop: #e5484d; } 
 
 /* the lamp: breathing green = running, still red = not running */
@@ -124,7 +124,7 @@ function draw() {
   const seg = (id, items, cur, key) => ($(id).innerHTML = items.map(([k, t]) => `<button class="${k === cur ? "on" : ""}" aria-pressed="${k === cur}" data-p="${key}" data-x="${k}">${t}</button>`).join(""));
   seg("#pv", VERS.map((v, i) => [i, i ? `${i} ${v[0]}` : v[0]]), S.v, "v"); seg("#ps", SCENES, isSet() ? (S.cat === "紀錄" ? "log" : "set") : S.scene, "scene");
   $("#say").textContent = VERS[S.v][1]; const was = $(".w:not(.set)")?.offsetWidth, wide = !isSet() && (S.v === 0 || S.v === 3) && cur();
-  $("#stage").innerHTML = `<div class="w teal ${isSet() ? "set" : `L L${S.v}`}">${isSet() ? setWin() : V[S.v]()}</div>`;
+  $("#stage").innerHTML = `<div class="w host ${isSet() ? "set" : `L L${S.v}`}">${isSet() ? setWin() : V[S.v]()}</div>`;
   const W = $(".w"); if (wide || was) { const to = wide ? 960 : null; if (to && was && was !== to && anim) { W.style.width = was + "px"; W.offsetWidth; } if (to) W.style.width = "960px"; else if (anim && was && was !== W.offsetWidth) { const e = W.offsetWidth; W.style.width = was + "px"; W.offsetWidth; W.style.width = e + "px"; } } anim = false;
   $$("[data-k]").forEach((e) => (e.scrollTop = at[e.dataset.k] || 0));
 }
