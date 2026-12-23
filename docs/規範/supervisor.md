@@ -52,7 +52,7 @@
 ### 修改設定
 
 - 每次啟動都讀取最新的 BotSpec。
-- bot 在 Backoff 時，`upsert` 比較新舊定義。`launches_same` 是 false 時，Supervisor 立即用新定義啟動 bot。attempt 歸零。
+- bot 在 Backoff 時，`upsert` 比較新舊定義。`launches_same` 是 false 時，Supervisor 立即用新定義啟動 bot。`problem_text()` 改變時，Supervisor 也立即啟動 bot。attempt 歸零。
 - bot 在 Running 時，`upsert` 不中斷 bot。`launches_same` 是 false 時，`needs_restart` 是 true。bot 重開後，`needs_restart` 是 false。
 
 ### 失敗原因

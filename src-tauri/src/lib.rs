@@ -82,8 +82,9 @@ pub fn run() {
                 notify_failing: notify_failing.clone(),
             });
             let supervisor = Supervisor::new(sink, config::logs_dir(), &cfg.bots);
+            let mut refused = false;
             for bot in cfg.bots.iter().filter(|b| b.autostart) {
-                let _ = supervisor.start(&bot.id);
+                refused |= supervisor.start(&bot.id).is_err();
             }
             app.manage(AppState {
                 supervisor,
@@ -92,7 +93,8 @@ pub fn run() {
                 edit_lock: Default::default(),
             });
             tray::setup(app.handle())?;
-            if !autostart::launched_minimized() {
+            // A bot that lacks a setting stays off; from the tray nobody would notice.
+            if refused || !autostart::launched_minimized() {
                 tray::show_main(app.handle());
             }
             Ok(())

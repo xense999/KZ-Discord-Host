@@ -143,7 +143,7 @@ impl Supervisor {
 
     /// Add or replace a bot definition. A running bot keeps running with its
     /// old definition until the next launch; one waiting in Backoff retries at
-    /// once when the change affects how it is launched.
+    /// once when the change affects how, or whether, it is launched.
     pub fn upsert(&self, spec: BotSpec) {
         let mut slots = self.slots.lock().unwrap();
         match slots.iter_mut().find(|s| s.shared.id == spec.id) {
@@ -151,7 +151,7 @@ impl Supervisor {
                 let shared = &slot.shared;
                 let old = std::mem::replace(&mut *shared.spec.lock().unwrap(), spec.clone());
                 let waiting = matches!(*shared.state.lock().unwrap(), BotState::Backoff { .. });
-                if waiting && !old.launches_same(&spec) {
+                if waiting && (!old.launches_same(&spec) || old.problem_text() != spec.problem_text()) {
                     shared.retry_now.notify_one();
                 }
                 shared.emit_status();
@@ -463,6 +463,23 @@ mod tests {
         assert!(t.elapsed() < Duration::from_secs(2), "waited out the backoff: {:?}", t.elapsed());
         tokio::time::sleep(Duration::from_millis(500)).await;
         assert!(matches!(sup.statuses()[0].state, BotState::Running { .. }), "still launched with the old settings");
+        sup.shutdown_all().await;
+    }
+
+    #[tokio::test]
+    async fn deleting_a_blank_variable_during_backoff_retries_at_once() {
+        let dir = tempfile::tempdir().unwrap();
+        let spec = cmd_spec("blank", &["/c", "exit 1"]);
+        let (sup, rx) = channel_supervisor(&dir, spec.clone());
+        sup.start("blank").unwrap();
+        wait_for(&rx, |s| matches!(s, BotState::Backoff { .. }));
+        sup.upsert(BotSpec { env: vec![env("X", "")], ..spec.clone() });
+        wait_for(&rx, |s| *s == BotState::Starting);
+        wait_for(&rx, |s| matches!(s, BotState::Backoff { .. }));
+        let t = Instant::now();
+        sup.upsert(spec);
+        wait_for(&rx, |s| matches!(s, BotState::Running { .. }));
+        assert!(t.elapsed() < Duration::from_secs(2), "waited out the backoff: {:?}", t.elapsed());
         sup.shutdown_all().await;
     }
 

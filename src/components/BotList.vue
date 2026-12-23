@@ -10,12 +10,11 @@ const list = ref<HTMLElement | null>(null);
 
 async function importFolder() {
   const dir = await pickFolder("選附有 bot.toml 的資料夾");
-  const exe = dir && (await store.importFolder(dir));
-  if (exe) await store.add(exe);
+  if (dir) await store.addFolder(dir);
 }
 async function addExe() {
   const exe = await pickExe("選 bot 的 exe");
-  if (exe) await store.add(exe);
+  if (exe) await store.addExe(exe);
 }
 
 // A new bot goes to the end of the list; bring it into view.

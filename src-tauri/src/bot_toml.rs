@@ -96,7 +96,16 @@ impl ManifestEnv {
 }
 
 fn resolve(base: &Path, p: &Path) -> PathBuf {
-    if p.is_absolute() { p.to_path_buf() } else { base.join(p) }
+    tidy(&base.join(p))
+}
+
+/// One spelling per file (`\\` only, no `.` or `..`), so that the same exe is
+/// recognised. A bare name such as `cmd.exe` stays: it is looked up in PATH.
+fn tidy(p: &Path) -> PathBuf {
+    if !p.is_absolute() {
+        return p.to_path_buf();
+    }
+    std::path::absolute(p).unwrap_or_else(|_| p.to_path_buf())
 }
 
 fn same_file(a: &Path, b: &Path) -> bool {
@@ -108,60 +117,73 @@ fn same_file(a: &Path, b: &Path) -> bool {
 
 /// The manifest that describes `exe`, with its folder. One that names another
 /// exe is not about this bot. A broken file is reported only when it sits
-/// right next to the exe; further up it may belong to something else.
-fn find(exe: &Path) -> Result<Option<(PathBuf, Manifest)>, ManifestError> {
-    for (level, dir) in exe.ancestors().skip(1).take(MAX_LEVELS).enumerate() {
-        let path = dir.join(MANIFEST_FILE_NAME);
-        if !path.is_file() {
-            continue;
-        }
-        let manifest = std::fs::read_to_string(&path)
-            .map_err(ManifestError::from)
-            .and_then(|text| toml::from_str::<Manifest>(&text).map_err(ManifestError::from));
-        match manifest {
+/// right next to the exe or in `known`, the folder the bot was imported from;
+/// further up it may belong to something else.
+fn find(exe: &Path, known: Option<&Path>) -> Result<Option<(PathBuf, Manifest)>, ManifestError> {
+    let near = exe.ancestors().skip(1).take(MAX_LEVELS).enumerate().map(|(level, dir)| (level == 0, dir));
+    for (ours, dir) in known.map(|dir| (true, dir)).into_iter().chain(near) {
+        match read(dir) {
             Ok(m) if same_file(&resolve(dir, &m.exe), exe) => return Ok(Some((dir.to_path_buf(), m))),
-            Err(e) if level == 0 => return Err(e),
+            Err(ManifestError::Missing) => {}
+            Err(e) if ours => return Err(e),
             _ => {}
         }
     }
     Ok(None)
 }
 
-/// The exe of the bot whose manifest is in `folder`.
-pub fn exe_in(folder: &Path) -> Result<PathBuf, ManifestError> {
+fn read(folder: &Path) -> Result<Manifest, ManifestError> {
     let path = folder.join(MANIFEST_FILE_NAME);
     if !path.is_file() {
         return Err(ManifestError::Missing);
     }
-    let manifest: Manifest = toml::from_str(&std::fs::read_to_string(&path)?)?;
+    Ok(toml::from_str(&std::fs::read_to_string(&path)?)?)
+}
+
+/// A new bot from the manifest in `folder`, wherever its exe is.
+pub fn import(folder: &Path) -> Result<BotSpec, ManifestError> {
+    let manifest = read(folder)?;
     let exe = resolve(folder, &manifest.exe);
     if !exe.is_file() {
         return Err(ManifestError::NoExe(manifest.exe.display().to_string()));
     }
-    Ok(exe)
+    Ok(described(exe, folder.to_path_buf(), manifest))
 }
 
 /// A new bot for `exe`. Without a manifest only the name can be guessed.
 pub fn draft(exe: &Path) -> Result<BotSpec, ManifestError> {
-    let stem = exe.file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_default();
-    let base = BotSpec { id: BotSpec::new_id(), name: stem, exe: exe.to_path_buf(), ..Default::default() };
-    let Some((dir, m)) = find(exe)? else { return Ok(base) };
+    let exe = tidy(exe);
+    Ok(match find(&exe, None)? {
+        Some((dir, m)) => described(exe, dir, m),
+        None => BotSpec { id: BotSpec::new_id(), name: stem(&exe), exe, ..Default::default() },
+    })
+}
+
+fn stem(exe: &Path) -> String {
+    exe.file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_default()
+}
+
+fn described(exe: PathBuf, dir: PathBuf, m: Manifest) -> BotSpec {
     let name = m.name.trim();
-    Ok(BotSpec {
-        name: if name.is_empty() { base.name.clone() } else { name.to_string() },
+    BotSpec {
+        id: BotSpec::new_id(),
+        name: if name.is_empty() { stem(&exe) } else { name.to_string() },
+        exe,
         args: m.args,
-        cwd: Some(m.cwd.map(|c| resolve(&dir, &c)).unwrap_or(dir)),
+        cwd: Some(m.cwd.map(|c| resolve(&dir, &c)).unwrap_or_else(|| dir.clone())),
+        manifest_dir: Some(dir),
         env: m.env.into_iter().map(ManifestEnv::into_var).collect(),
         autostart: m.autostart,
-        ..base
-    })
+    }
 }
 
 /// Bring `spec.env` in step with the manifest next to its exe: descriptions
 /// and order come from the file, values stay the user's. A variable the file
-/// no longer lists is kept as one added by hand, so no value is ever lost.
+/// no longer lists is kept as one added by hand, so no value is ever lost; a
+/// blank one goes, and none of them keeps the bot from starting any more.
 pub fn sync(spec: &mut BotSpec) -> Result<(), ManifestError> {
-    let Some((_, m)) = find(&spec.exe)? else { return Ok(()) };
+    spec.exe = tidy(&spec.exe);
+    let Some((_, m)) = find(&spec.exe, spec.manifest_dir.as_deref())? else { return Ok(()) };
     let mut old = std::mem::take(&mut spec.env);
     for mut var in m.env.into_iter().map(ManifestEnv::into_var) {
         match old.iter().position(|o| o.name == var.name) {
@@ -176,7 +198,13 @@ pub fn sync(spec: &mut BotSpec) -> Result<(), ManifestError> {
         }
         spec.env.push(var);
     }
-    spec.env.extend(old.into_iter().map(|v| EnvVar { declared: false, ..v }));
+    for v in old {
+        if !v.declared {
+            spec.env.push(v);
+        } else if !v.value.is_empty() {
+            spec.env.push(EnvVar { name: v.name, value: v.value, secret: v.secret, required: false, ..Default::default() });
+        }
+    }
     Ok(())
 }
 
@@ -185,6 +213,7 @@ pub fn change_exe(spec: &mut BotSpec, exe: &Path) -> Result<(), ManifestError> {
     let fresh = draft(exe)?;
     spec.exe = fresh.exe;
     spec.cwd = fresh.cwd;
+    spec.manifest_dir = fresh.manifest_dir;
     sync(spec)
 }
 
@@ -280,13 +309,42 @@ value = "prod"
     }
 
     #[test]
-    fn a_folder_leads_to_its_exe() {
+    fn a_folder_gives_a_bot() {
         let (dir, exe) = folder_with(FULL);
-        assert_eq!(exe_in(dir.path()).unwrap(), exe);
+        let spec = import(dir.path()).unwrap();
+        assert_eq!((spec.name.as_str(), spec.exe.as_path(), spec.env.len()), ("Voice", exe.as_path(), 5));
         fs::remove_file(&exe).unwrap();
-        assert!(matches!(exe_in(dir.path()), Err(ManifestError::NoExe(_))));
+        assert!(matches!(import(dir.path()), Err(ManifestError::NoExe(_))));
         fs::remove_file(dir.path().join(MANIFEST_FILE_NAME)).unwrap();
-        assert!(matches!(exe_in(dir.path()), Err(ManifestError::Missing)));
+        assert!(matches!(import(dir.path()), Err(ManifestError::Missing)));
+    }
+
+    #[test]
+    fn a_manifest_far_from_its_exe_keeps_describing_it() {
+        let root = tempfile::tempdir().unwrap();
+        let folder = root.path().join("about");
+        fs::create_dir_all(&folder).unwrap();
+        fs::create_dir_all(root.path().join("dist")).unwrap();
+        fs::write(root.path().join("dist/bot.exe"), b"").unwrap();
+        let text = "name = \"far\"\nexe = \"../dist/./bot.exe\"\n[[env]]\nname = \"A\"\n";
+        fs::write(folder.join(MANIFEST_FILE_NAME), text).unwrap();
+        let mut spec = import(&folder).unwrap();
+        assert_eq!((spec.name.as_str(), spec.env.len()), ("far", 1));
+        assert_eq!(spec.exe.to_str(), root.path().join("dist").join("bot.exe").to_str(), "spelled like a picked file");
+        fs::write(folder.join(MANIFEST_FILE_NAME), format!("{text}[[env]]\nname = \"B\"\n")).unwrap();
+        sync(&mut spec).unwrap();
+        assert_eq!(spec.env.len(), 2, "an updated file is still found");
+    }
+
+    #[test]
+    fn a_setting_the_bot_dropped_no_longer_blocks_it() {
+        let (_dir, exe) = folder_with("name = \"x\"\nexe = \"bot.exe\"\n");
+        let var = |n: &str, v: &str, declared| EnvVar { name: n.into(), value: v.into(), kind: EnvKind::Id, declared, ..Default::default() };
+        let mut spec = BotSpec { exe, env: vec![var("BLANK", "", true), var("OLD", "abc", true), var("MINE", "", false)], ..Default::default() };
+        sync(&mut spec).unwrap();
+        let names: Vec<_> = spec.env.iter().map(|v| v.name.as_str()).collect();
+        assert_eq!(names, ["OLD", "MINE"]);
+        assert!(spec.env[0].problem().is_none() && !spec.env[0].declared);
     }
 
     #[test]

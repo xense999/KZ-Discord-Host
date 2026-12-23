@@ -32,6 +32,8 @@ impl Stream {
 
 #[derive(Serialize, Clone, Debug, PartialEq, Eq)]
 pub struct LogLine {
+    /// Counts up per bot, so a reader can tell which lines it already has.
+    pub seq: u64,
     pub ts: String,
     pub stream: Stream,
     pub line: String,
@@ -39,6 +41,7 @@ pub struct LogLine {
 
 pub struct BotLogger {
     path: PathBuf,
+    next_seq: u64,
     ring: VecDeque<LogLine>,
     ring_capacity: usize,
     max_file_bytes: u64,
@@ -53,6 +56,7 @@ impl BotLogger {
     pub fn with_limits(logs_dir: &Path, bot_id: &str, ring_capacity: usize, max_file_bytes: u64) -> Self {
         Self {
             path: logs_dir.join(format!("{bot_id}.log")),
+            next_seq: 0,
             ring: VecDeque::with_capacity(ring_capacity),
             ring_capacity,
             max_file_bytes,
@@ -65,10 +69,12 @@ impl BotLogger {
     /// disk never takes the supervisor down.
     pub fn append(&mut self, stream: Stream, line: impl Into<String>) -> LogLine {
         let entry = LogLine {
+            seq: self.next_seq,
             ts: chrono::Local::now().format("%Y-%m-%dT%H:%M:%S%.3f").to_string(),
             stream,
             line: line.into(),
         };
+        self.next_seq += 1;
         if self.ring.len() == self.ring_capacity {
             self.ring.pop_front();
         }
@@ -136,6 +142,7 @@ mod tests {
         for i in 0..5 {
             log.append(Stream::Stdout, format!("line {i}"));
         }
+        assert_eq!(log.tail().iter().map(|l| l.seq).collect::<Vec<_>>(), [2, 3, 4]);
         let tail: Vec<String> = log.tail().into_iter().map(|l| l.line).collect();
         assert_eq!(tail, vec!["line 2", "line 3", "line 4"]);
     }

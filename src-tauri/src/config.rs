@@ -136,6 +136,9 @@ pub struct BotSpec {
     pub args: Vec<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub cwd: Option<PathBuf>,
+    /// Folder of the bot.toml this bot came from; the exe may be somewhere else.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub manifest_dir: Option<PathBuf>,
     pub env: Vec<EnvVar>,
     pub autostart: bool,
 }
@@ -148,6 +151,7 @@ impl Default for BotSpec {
             exe: PathBuf::new(),
             args: Vec::new(),
             cwd: None,
+            manifest_dir: None,
             env: Vec::new(),
             autostart: true,
         }
@@ -330,6 +334,7 @@ mod tests {
                 exe: PathBuf::from(r"C:\bots\xense\xense-bot.exe"),
                 args: vec!["--verbose".into()],
                 cwd: None,
+                manifest_dir: Some(PathBuf::from("C:\\bots\\a")),
                 env: vec![EnvVar {
                     name: "DISCORD_TOKEN".into(),
                     value: "t0k".into(),

@@ -1,8 +1,13 @@
-/** Launch arguments as one editable line: separated by spaces, quoted when they contain one. */
+/**
+ * Launch arguments as one editable line: separated by spaces, except inside
+ * quotes. Quotes may start in the middle (`--name="a b"`); `""` inside them is
+ * a quote. Backslashes mean nothing: they are in every Windows path.
+ */
 export function splitArgs(text: string): string[] {
-  return [...text.matchAll(/"([^"]*)"|(\S+)/g)].map((m) => m[1] ?? m[2]);
+  const found = text.match(/(?:"(?:[^"]|"")*(?:"|$)|[^\s"])+/g) ?? [];
+  return found.map((arg) => arg.replace(/"((?:[^"]|"")*)(?:"|$)/g, (_, inside: string) => inside.replaceAll('""', '"')));
 }
 
 export function joinArgs(args: string[]): string {
-  return args.map((a) => (a === "" || /\s/.test(a) ? `"${a}"` : a)).join(" ");
+  return args.map((a) => (a === "" || /[\s"]/.test(a) ? `"${a.replaceAll('"', '""')}"` : a)).join(" ");
 }

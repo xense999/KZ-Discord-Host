@@ -6,7 +6,7 @@
 ## 公開介面
 
 - 型別 `Config { schema_version, bots, notify_failing }`。
-- 型別 `BotSpec { id, name, exe, args, cwd?, env, autostart }`。
+- 型別 `BotSpec { id, name, exe, args, cwd?, manifest_dir?, env, autostart }`。
 - 型別 `EnvVar`。`EnvVar` 包含名稱、值，以及 `bot.toml` 對該變數的說明。
 - 型別 `EnvKind { Text | Secret | Id | Number | Toggle | Choice }`。
 - `EnvVar::problem()` 回傳該值不能使用的原因。

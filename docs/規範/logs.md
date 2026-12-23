@@ -8,7 +8,7 @@
 - `BotLogger::new(logs_dir, bot_id)`。
 - `append(Stream, line) -> LogLine` 記錄一行。
 - `tail() -> Vec<LogLine>` 回傳環形緩衝的內容。
-- 型別 `LogLine { ts, stream, line }`。
+- 型別 `LogLine { seq, ts, stream, line }`。
 - 型別 `Stream { Stdout, Stderr, System }`。
 - 常數 `RING_CAPACITY` 是 500 行。
 - 常數 `MAX_FILE_BYTES` 是 5 MB。
@@ -21,6 +21,7 @@
 
 ## 不變量
 
+- 每個 bot 的 `seq` 從 0 開始遞增。前端用 `seq` 判斷一行 log 是不是已經存在。
 - 環形緩衝的行數不超過 `RING_CAPACITY`。
 - 寫檔失敗時，`append` 忽略錯誤。因此硬碟空間不足時，Supervisor 繼續執行。
 

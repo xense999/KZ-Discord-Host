@@ -34,6 +34,7 @@
 - `edit_lock` 使清單的改動依序執行。2 個存檔不會同時寫入同一個 `.tmp` 檔。
 - `BotSpec::normalize()` 驗證欄位。`BotSpec::normalize()` 也補上 id。命令不自行驗證。
 - `sync_bot` 使用 exe 旁邊的 `bot.toml` 更新一個 bot。管家啟動時，也為每個 bot 執行相同的動作。
+- 管家啟動時，自動啟動的 bot 可能缺少設定。這時管家顯示主視窗。
 - `open_bot_window` 的參數是 `BotTarget`。`docs/規範/tray.md` 說明 `BotTarget`。
 
 ## 禁止

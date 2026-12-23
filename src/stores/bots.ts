@@ -6,11 +6,6 @@ import type { BotSpec, EnvVar, LogEvent, LogLine, StateEvent } from "../types";
 
 export const LOG_RING = 500;
 
-/** `seq` is a stable key: the ring drops lines from the front. */
-export interface Line extends LogLine {
-  seq: number;
-}
-
 export interface AppPrefs {
   autostart: boolean;
   notifyFailing: boolean;
@@ -19,7 +14,7 @@ export interface AppPrefs {
 export const useBotsStore = defineStore("bots", () => {
   const bots = ref<BotSpec[]>([]);
   const statuses = ref<Record<string, StateEvent>>({});
-  const logs = ref<Record<string, Line[]>>({});
+  const logs = ref<Record<string, LogLine[]>>({});
   /** The bot whose panel is open; null keeps the window narrow. */
   const selectedId = ref<string | null>(null);
   /** The first list has arrived. */
@@ -29,17 +24,15 @@ export const useBotsStore = defineStore("bots", () => {
   /** A neutral message, shown in the same place as `error`. */
   const notice = ref<string | null>(null);
 
-  let seq = 0;
   let pending: LogEvent[] = [];
   let flushScheduled = false;
-  const keyed = ({ ts, stream, line }: LogLine): Line => ({ ts, stream, line, seq: seq++ });
   function flushLogs() {
     flushScheduled = false;
     const batch = pending;
     pending = [];
     for (const ev of batch) {
       const list = logs.value[ev.id] ?? (logs.value[ev.id] = []);
-      list.push(keyed(ev));
+      list.push(ev);
       if (list.length > LOG_RING) list.splice(0, list.length - LOG_RING);
     }
   }
@@ -77,9 +70,11 @@ export const useBotsStore = defineStore("bots", () => {
     if (tailLoaded.has(id)) return;
     tailLoaded.add(id);
     const tail = await invoke<LogLine[]>("get_log_tail", { id });
-    // Whatever arrived until now is in the tail already.
-    pending = pending.filter((ev) => ev.id !== id);
-    logs.value[id] = tail.map(keyed);
+    // Lines that arrived meanwhile may or may not be in the tail.
+    const last = tail[tail.length - 1]?.seq ?? -1;
+    const isNew = (l: LogLine) => l.seq > last;
+    pending = pending.filter((ev) => ev.id !== id || isNew(ev));
+    logs.value[id] = [...tail, ...(logs.value[id] ?? []).filter(isNew)];
   }
 
   /** After a bot was added, edited or removed in any window. */
@@ -159,19 +154,19 @@ export const useBotsStore = defineStore("bots", () => {
     return !!done;
   }
 
-  /** The exe that a folder's bot.toml names. */
-  const importFolder = (dir: string) => run(() => invoke<string>("import_folder", { dir }));
-  /** Open the settings of a new bot for this exe. */
-  async function add(exe: string) {
+  const addFolder = async (dir: string) => add(await run(() => invoke<BotSpec>("import_folder", { dir })));
+  const addExe = async (exe: string) => add(await run(() => invoke<BotSpec>("draft_bot", { exe })));
+  /** Open the settings of a new bot. */
+  async function add(draft: BotSpec | undefined) {
+    if (!draft) return;
     // The same exe twice would log in with one token twice.
-    const existing = bots.value.find((b) => b.exe.toLowerCase() === exe.toLowerCase());
+    const existing = bots.value.find((b) => b.exe.toLowerCase() === draft.exe.toLowerCase());
     if (existing) {
       selectedId.value = existing.id;
       notice.value = `這個 bot 已經加過了，就是「${existing.name}」`;
       return;
     }
-    const draft = await run(() => invoke<BotSpec>("draft_bot", { exe }));
-    if (draft) await openBotWindow(draft.id, draft);
+    await openBotWindow(draft.id, draft);
   }
   const changeExe = (spec: BotSpec, exe: string) => run(() => invoke<BotSpec>("change_exe", { spec, exe }));
   const checkEnv = (env: EnvVar[]) => invoke<(string | null)[]>("check_env", { env });
@@ -197,7 +192,7 @@ export const useBotsStore = defineStore("bots", () => {
   return {
     bots, statuses, logs, selectedId, loaded, startupNotice, error, notice,
     init, initBotWindow, sync, pick, start, stop, restart, upsert, setAutostart, remove,
-    importFolder, add, changeExe, checkEnv,
+    addFolder, addExe, changeExe, checkEnv,
     openLogsDir, openSettings, openBotWindow, loadPrefs, savePrefs,
   };
 });

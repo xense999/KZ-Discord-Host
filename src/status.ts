@@ -87,9 +87,10 @@ export function troubleOf(s: StateEvent | undefined, lines: LogLine[], now: numb
 
 /** Goes by what the bot said in its last run. */
 function causeOf(s: StateEvent, lines: LogLine[]): Trouble {
-  let start = lines.length - 1;
-  while (start > 0 && !(lines[start].stream === "system" && lines[start].line.startsWith("已啟動"))) start--;
-  const said = lines.slice(Math.max(0, start)).filter((l) => l.stream !== "system");
+  const start = lines.findLastIndex((l) => l.stream === "system" && /^(已啟動|啟動失敗|沒有啟動)/.test(l.line));
+  // When the last launch started nothing, what the bot said is about an earlier one.
+  const ran = start < 0 || lines[start].line.startsWith("已啟動");
+  const said = ran ? lines.slice(Math.max(0, start)).filter((l) => l.stream !== "system") : [];
   const cause = CAUSES.find((c) => said.some((l) => c.match.test(l.line)));
   if (cause) return cause;
   if (s.last_error === "找不到執行檔") return { title: "找不到執行檔", help: "檔案可能搬走或刪掉了，到「設定」的「程式」重新選一次" };

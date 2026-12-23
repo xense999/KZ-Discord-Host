@@ -47,10 +47,10 @@ fn bots_changed(app: &AppHandle) {
     let _ = app.emit(EVENT_BOTS_CHANGED, ());
 }
 
-/// The exe that the bot.toml in this folder names.
+/// A new bot from the bot.toml in this folder, not saved yet.
 #[tauri::command]
-pub fn import_folder(dir: PathBuf) -> Result<PathBuf, String> {
-    bot_toml::exe_in(&dir).map_err(|e| e.to_string())
+pub fn import_folder(dir: PathBuf) -> Result<BotSpec, String> {
+    bot_toml::import(&dir).map_err(|e| e.to_string())
 }
 
 /// A new bot for this exe, not saved yet.

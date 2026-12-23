@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, onUnmounted, ref, watch } from "vue";
+import { computed, nextTick, onMounted, onUnmounted, ref, toRaw, watch } from "vue";
 import { LogicalSize, getCurrentWindow } from "@tauri-apps/api/window";
 import AppTitlebar from "./components/AppTitlebar.vue";
 import AppTooltip from "./components/AppTooltip.vue";
@@ -26,6 +26,15 @@ const args = ref("");
 const argsShown = ref(false);
 const problems = ref<(string | null)[]>([]);
 
+/** One key per loaded variable: a row must not hand its state, such as a revealed token, to another one. */
+const keys = new WeakMap<EnvVar, number>();
+let lastKey = 0;
+function keyOf(v: EnvVar): number {
+  const raw = toRaw(v);
+  if (!keys.has(raw)) keys.set(raw, ++lastKey);
+  return keys.get(raw)!;
+}
+
 const snapshot = () => JSON.stringify([draft.value, args.value]);
 const dirty = computed(() => !!draft.value && (fresh.value || snapshot() !== saved.value));
 const missing = computed(() => problems.value.filter(Boolean).length);
@@ -39,7 +48,7 @@ function show(spec: BotSpec | null, isFresh = false) {
   problems.value = [];
   removing.value = leaving.value = done.value = false;
   query.value = "";
-  onlyMissing.value = false;
+  toFill.value = null;
   category.value = null;
   saved.value = snapshot();
 }
@@ -101,6 +110,7 @@ function undo() {
   const [spec, text] = JSON.parse(saved.value) as [BotSpec, string];
   draft.value = spec;
   args.value = text;
+  toFill.value = null;
 }
 
 let checks = 0;
@@ -109,7 +119,10 @@ watch(
   async (env) => {
     const mine = ++checks;
     const found = env ? await store.checkEnv(env) : [];
-    if (mine === checks) problems.value = found;
+    if (mine !== checks) return;
+    problems.value = found;
+    // Start where something is missing, then stay: filling it in must not turn the page.
+    if (env) category.value ??= (groups.value.find((g) => g.missing) ?? groups.value[0])?.name ?? PROGRAM;
   },
   { deep: true },
 );
@@ -145,7 +158,9 @@ async function save() {
     const spec = { ...draft.value, autostart, args: args.value === text ? was.args : splitArgs(args.value) };
     const stored = await store.upsert(spec);
     if (!stored) return;
+    const at = category.value;
     show(stored);
+    category.value = at;
     done.value = true;
     const status = store.statuses[stored.id];
     if (status?.problems) return;
@@ -177,7 +192,11 @@ const OTHER = "其他";
 /** The Host's own settings for this bot; not a name a bot can use. */
 const PROGRAM = "程式";
 const query = ref("");
-const onlyMissing = ref(false);
+/** The settings that were missing when the user asked for only those; they stay while being filled in. */
+const toFill = ref<Set<number> | null>(null);
+function toggleToFill() {
+  toFill.value = toFill.value ? null : new Set(draft.value?.env.filter((_, i) => problems.value[i]).map(keyOf));
+}
 const category = ref<string | null>(null);
 
 const groups = computed(() => {
@@ -193,19 +212,19 @@ const many = computed(() => (draft.value?.env.length ?? 0) > FEW);
 const current = computed(() => {
   const names = groups.value.map((g) => g.name);
   if (category.value && (category.value === PROGRAM || names.includes(category.value))) return category.value;
-  return (groups.value.find((g) => g.missing) ?? groups.value[0])?.name ?? PROGRAM;
+  return groups.value[0]?.name ?? PROGRAM;
 });
-const hunting = computed(() => many.value && (query.value.trim() !== "" || onlyMissing.value));
+const hunting = computed(() => many.value && (query.value.trim() !== "" || !!toFill.value));
 const PROGRAM_WORDS = "顯示名稱 執行檔 啟動參數";
 
 function rowShown(i: number): boolean {
   if (!hunting.value) return true;
   const v = draft.value!.env[i];
-  if (onlyMissing.value && !problems.value[i]) return false;
+  if (toFill.value && !toFill.value.has(keyOf(v))) return false;
   return `${v.label ?? ""} ${v.name} ${v.description ?? ""}`.toLowerCase().includes(query.value.trim().toLowerCase());
 }
 const programShown = computed(() => {
-  if (hunting.value) return !onlyMissing.value && PROGRAM_WORDS.includes(query.value.trim());
+  if (hunting.value) return !toFill.value && PROGRAM_WORDS.includes(query.value.trim());
   return current.value === PROGRAM;
 });
 const groupShown = (g: { name: string; rows: number[] }) => (hunting.value ? g.rows.some(rowShown) : g.name === current.value);
@@ -213,9 +232,8 @@ const nothing = computed(() => hunting.value && !programShown.value && !groups.v
 function pickCategory(name: string) {
   category.value = name;
   query.value = "";
-  onlyMissing.value = false;
+  toFill.value = null;
 }
-watch(missing, (n) => n || (onlyMissing.value = false));
 
 // Fixed sizes: the window must not jump while switching categories.
 watch(
@@ -259,7 +277,7 @@ const exeName = computed(() => draft.value?.exe.split(/[\\/]/).pop() ?? "");
     <template v-if="draft">
       <div v-if="many" class="tools" :inert="removing">
         <input ref="searchBox" v-model="query" class="input" placeholder="搜尋設定" aria-label="搜尋設定" spellcheck="false" />
-        <button v-if="missing" class="btn" :class="{ on: onlyMissing }" :aria-pressed="onlyMissing" @click="onlyMissing = !onlyMissing">只看要填的 {{ missing }}</button>
+        <button v-if="missing || toFill" class="btn" :class="{ on: toFill }" :aria-pressed="!!toFill" @click="toggleToFill">只看要填的 {{ missing }}</button>
       </div>
       <div class="middle" :inert="removing">
         <nav class="card side">
@@ -276,7 +294,7 @@ const exeName = computed(() => draft.value?.exe.split(/[\\/]/).pop() ?? "");
           <div class="rows scroll lane">
             <div v-for="g in groups" v-show="groupShown(g)" :key="g.name" class="group">
               <div v-if="hunting" class="card-head">{{ g.name }}</div>
-              <EnvRow v-for="i in g.rows" :key="i" :hidden="!rowShown(i)" :env="draft.env[i]" :problem="problems[i] ?? null" @remove="draft.env.splice(i, 1)" />
+              <EnvRow v-for="i in g.rows" :key="keyOf(draft.env[i])" :hidden="!rowShown(i)" :env="draft.env[i]" :problem="problems[i] ?? null" @remove="draft.env.splice(i, 1)" />
             </div>
             <p v-if="!draft.env.length" class="none">這個 bot 沒有附設定清單。它需要的變數（例如 DISCORD_TOKEN）要自己新增。</p>
 

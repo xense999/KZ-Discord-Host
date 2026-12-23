@@ -27,6 +27,7 @@ export interface BotSpec {
   exe: string;
   args: string[];
   cwd?: string;
+  manifest_dir?: string;
   env: EnvVar[];
   autostart: boolean;
 }
@@ -53,6 +54,8 @@ export interface StateEvent {
 export type LogStream = "stdout" | "stderr" | "system";
 
 export interface LogLine {
+  /** Counts up per bot. */
+  seq: number;
   ts: string;
   stream: LogStream;
   line: string;
