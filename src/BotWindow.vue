@@ -262,13 +262,15 @@ const exeName = computed(() => draft.value?.exe.split(/[\\/]/).pop() ?? "");
         <button v-if="missing" class="btn" :class="{ on: onlyMissing }" :aria-pressed="onlyMissing" @click="onlyMissing = !onlyMissing">只看要填的 {{ missing }}</button>
       </div>
       <div class="middle" :inert="removing">
-        <div class="categories scroll">
-          <button v-for="g in groups" :key="g.name" :class="{ on: !hunting && g.name === current }" @click="pickCategory(g.name)">
-            <span class="grow ell">{{ g.name }}</span>
-            <span v-if="g.missing" class="badge" :data-tip="`${g.missing} 項要填`">{{ g.missing }}</span>
-          </button>
-          <button :class="{ on: !hunting && current === PROGRAM }" @click="pickCategory(PROGRAM)"><span class="grow">{{ PROGRAM }}</span></button>
-        </div>
+        <nav class="card side">
+          <div class="categories scroll">
+            <button v-for="g in groups" :key="g.name" :class="{ on: !hunting && g.name === current }" @click="pickCategory(g.name)">
+              <span class="grow ell">{{ g.name }}</span>
+              <span v-if="g.missing" class="badge" :data-tip="`${g.missing} 項要填`">{{ g.missing }}</span>
+            </button>
+            <button :class="{ on: !hunting && current === PROGRAM }" @click="pickCategory(PROGRAM)"><span class="grow">{{ PROGRAM }}</span></button>
+          </div>
+        </nav>
 
         <div class="content scroll">
           <div v-for="g in groups" v-show="groupShown(g)" :key="g.name" class="card">
@@ -337,11 +339,16 @@ const exeName = computed(() => draft.value?.exe.split(/[\\/]/).pop() ?? "");
   min-height: 0;
   display: flex;
 }
-.categories {
+.side {
   flex: none;
-  width: calc(180px + var(--scrollbar));
-  margin-right: calc(-1 * var(--scrollbar));
-  padding: 14px 0 14px 16px;
+  width: 180px;
+  margin: 14px 0 14px 16px;
+  display: flex;
+}
+/* The left padding is as wide as the scrollbar's lane. */
+.categories {
+  flex: 1;
+  padding: 10px 0 10px var(--scrollbar);
   display: flex;
   flex-direction: column;
   gap: 4px;
@@ -382,7 +389,7 @@ const exeName = computed(() => draft.value?.exe.split(/[\\/]/).pop() ?? "");
   display: flex;
   flex-direction: column;
   gap: 12px;
-  padding: 14px calc(16px - var(--scrollbar)) 16px 16px;
+  padding: 14px calc(16px - var(--scrollbar)) 14px 12px;
 }
 .content > * {
   flex: none;

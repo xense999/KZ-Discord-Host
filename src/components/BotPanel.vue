@@ -2,7 +2,7 @@
 import { computed } from "vue";
 import BotName from "./BotName.vue";
 import GearIcon from "./GearIcon.vue";
-import ToggleButton from "./ToggleButton.vue";
+import ToggleSwitch from "./ToggleSwitch.vue";
 import { useBotsStore } from "../stores/bots";
 import { isError, isLive, troubleOf } from "../status";
 import type { BotSpec } from "../types";
@@ -40,7 +40,7 @@ function stamp(ts: string): string {
     </header>
     <div class="auto">
       <span class="grow">開啟程式時自動啟動</span>
-      <ToggleButton label="開啟程式時自動啟動" :model-value="bot.autostart" @update:model-value="store.setAutostart(bot, $event)" />
+      <ToggleSwitch label="開啟程式時自動啟動" :model-value="bot.autostart" @update:model-value="store.setAutostart(bot, $event)" />
     </div>
     <p v-if="help" class="help">{{ help }}</p>
     <div class="lines scroll lane">

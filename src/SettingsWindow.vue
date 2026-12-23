@@ -5,7 +5,7 @@ import AppTitlebar from "./components/AppTitlebar.vue";
 import AppTooltip from "./components/AppTooltip.vue";
 import SaveBar from "./components/SaveBar.vue";
 import ToastPop from "./components/ToastPop.vue";
-import ToggleButton from "./components/ToggleButton.vue";
+import ToggleSwitch from "./components/ToggleSwitch.vue";
 import { useBotsStore, type AppPrefs } from "./stores/bots";
 
 const store = useBotsStore();
@@ -74,7 +74,7 @@ onUnmounted(() => window.removeEventListener("keydown", onKey));
             <div class="row-name">{{ s.name }}</div>
             <div class="row-hint">{{ s.hint }}</div>
           </div>
-          <ToggleButton v-model="form[s.key]" :label="s.name" />
+          <ToggleSwitch v-model="form[s.key]" :label="s.name" />
         </div>
         <div class="row wide">
           <div>
